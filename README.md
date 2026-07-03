@@ -143,11 +143,30 @@ WHATSAPP_GRAPH_VERSION=
 Scripts úteis:
 
 ```bash
-npm run build
+npm run dev
 npm run lint
+npm run typecheck
+npm run build
+npm run check
+npm run format
+npm run format:check
+npm run security:audit
 npm run test
 npm run test:browser
 ```
+
+## Engenharia e qualidade
+
+- `npm run lint`: valida ESLint com as regras do Next.js.
+- `npm run typecheck`: executa TypeScript sem emitir arquivos.
+- `npm run build`: valida o build de producao do Next.js.
+- `npm run check`: executa lint, typecheck e build em sequencia.
+- `npm run format:check`: verifica formatacao com Prettier.
+- `npm run security:audit`: executa auditoria de dependencias em nivel moderado.
+
+Arquivos de governanca e CI estao em `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `.github/workflows/ci.yml`, `.github/workflows/codeql.yml` e `.github/dependabot.yml`.
+
+O diagnostico tecnico da sprint esta em [`docs/engineering-audit.md`](docs/engineering-audit.md).
 
 ## Link para Demo
 

@@ -64,6 +64,7 @@ test("sanitizes mutation strings during schema parsing", () => {
     },
   });
 
+  assert.equal(parsed.type, "create_product");
   assert.equal(parsed.product.name, "Pizza Especial");
   assert.equal(parsed.product.category, "Pizzas");
 });
