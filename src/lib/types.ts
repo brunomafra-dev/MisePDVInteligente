@@ -125,6 +125,12 @@ export interface OrderItem {
   notes?: string;
   name?: string;
   unitPrice?: number;
+  configuration?: {
+    type: "pizza";
+    sizeId: "brotinho" | "grande";
+    flavorIds: string[];
+    toppingIds: string[];
+  };
 }
 
 export interface Payment {

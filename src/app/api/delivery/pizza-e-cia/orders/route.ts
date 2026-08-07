@@ -17,18 +17,9 @@ import {
   queryMust as must,
   resolveDeliveryUnit,
 } from "@/features/delivery-proprio/server";
-import {
-  parseJsonPayload,
-  PayloadError,
-  payloadErrorResponse,
-} from "@/lib/security/request";
+import { parseJsonPayload, PayloadError, payloadErrorResponse } from "@/lib/security/request";
 import { enforceRateLimit } from "@/lib/security/rate-limit";
-import {
-  moneyField,
-  optionalTextField,
-  quantityField,
-  textField,
-} from "@/lib/security/sanitize";
+import { moneyField, optionalTextField, quantityField, textField } from "@/lib/security/sanitize";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 const technicalProductName = "Item delivery proprio";
@@ -223,11 +214,7 @@ async function getTechnicalProductId(client: SupabaseClient, unitId: string) {
   return String((inserted as { id: string }).id);
 }
 
-async function upsertCustomer(
-  client: SupabaseClient,
-  unitId: string,
-  input: DeliveryOrderInput,
-) {
+async function upsertCustomer(client: SupabaseClient, unitId: string, input: DeliveryOrderInput) {
   const phone = phoneForDatabase(input.customer.phone);
   const neighborhood =
     input.fulfillment === "delivery"
@@ -245,14 +232,6 @@ async function upsertCustomer(
   );
 
   if (existing && "id" in existing) {
-    await must(
-      "customers update",
-      client
-        .from("customers")
-        .update({ name: input.customer.name, neighborhood })
-        .eq("id", String(existing.id)),
-    );
-
     return String(existing.id);
   }
 
@@ -275,18 +254,24 @@ async function upsertCustomer(
 }
 
 async function nextOrderCode(client: SupabaseClient, unitId: string) {
-  const rows = await must(
-    "orders code",
-    client.from("orders").select("code").eq("unit_id", unitId).limit(500),
-  );
-  const maxCode = Math.max(
-    100,
-    ...((rows as Array<{ code: string }> | null) ?? [])
-      .map((row) => Number(row.code))
-      .filter((code) => Number.isFinite(code)),
-  );
+  const { data: value, error } = await client.rpc("next_order_code", {
+    p_unit_id: unitId,
+  });
 
-  return String(maxCode + 1);
+  if (error) {
+    if (error.code === "PGRST202") {
+      return `T${randomUUID().replaceAll("-", "").slice(0, 8).toUpperCase()}`;
+    }
+
+    throw new Error(`orders code: ${error.message}`);
+  }
+  const code = String(value ?? "");
+
+  if (!/^\d+$/.test(code)) {
+    throw new Error("Contador de pedidos retornou um codigo invalido");
+  }
+
+  return code;
 }
 
 async function insertDeliveryDetail(
@@ -297,33 +282,32 @@ async function insertDeliveryDetail(
   etaMax: number,
 ) {
   const zone = getDeliveryZone(input.neighborhoodId ?? "");
-  const { error } = await client.from("delivery_order_details").insert({
-    id: randomUUID(),
-    order_id: orderId,
-    fulfillment: input.fulfillment,
-    phone: phoneForDatabase(input.customer.phone),
-    cpf: cpfDigits(input.customer.cpf),
-    neighborhood: input.fulfillment === "delivery" ? zone?.label : "Retirada",
-    street: input.fulfillment === "delivery" ? input.address?.street : null,
-    number: input.fulfillment === "delivery" ? input.address?.number : null,
-    complement: input.fulfillment === "delivery" ? input.address?.complement : null,
-    reference: input.fulfillment === "delivery" ? input.address?.reference : null,
-    payment_method: input.paymentMethod,
-    change_for: input.paymentMethod === "cash" ? input.changeFor ?? null : null,
-    whatsapp_opt_in: input.whatsappOptIn,
-    eta_min: etaMin,
-    eta_max: etaMax,
-    source: "delivery_site",
-  });
-
-  if (error) {
-    console.warn("Delivery detail not persisted", error.message);
-  }
+  await must(
+    "delivery_order_details insert",
+    client.from("delivery_order_details").insert({
+      id: randomUUID(),
+      order_id: orderId,
+      fulfillment: input.fulfillment,
+      phone: phoneForDatabase(input.customer.phone),
+      cpf: cpfDigits(input.customer.cpf),
+      neighborhood: input.fulfillment === "delivery" ? zone?.label : "Retirada",
+      street: input.fulfillment === "delivery" ? input.address?.street : null,
+      number: input.fulfillment === "delivery" ? input.address?.number : null,
+      complement: input.fulfillment === "delivery" ? input.address?.complement : null,
+      reference: input.fulfillment === "delivery" ? input.address?.reference : null,
+      payment_method: input.paymentMethod,
+      change_for: input.paymentMethod === "cash" ? (input.changeFor ?? null) : null,
+      whatsapp_opt_in: input.whatsappOptIn,
+      eta_min: etaMin,
+      eta_max: etaMax,
+      source: "delivery_site",
+    }),
+  );
 }
 
 export async function POST(request: Request) {
   const limited = await enforceRateLimit(request, {
-    scope: "delivery:pizza-e-cia:orders",
+    scope: "delivery:bistro-alameda:orders",
     limit: 30,
     windowMs: 60_000,
   });
@@ -359,50 +343,46 @@ export async function POST(request: Request) {
     return responseIssue(error instanceof Error ? error.message : "Item invalido");
   }
 
-  const subtotal = pricedLines.reduce(
-    (sum, line) => sum + line.unitPrice * line.quantity,
-    0,
-  );
+  const subtotal = pricedLines.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0);
 
   if (subtotal < deliveryStore.minOrder) {
     return responseIssue(`Pedido minimo de R$${deliveryStore.minOrder.toFixed(2)}`);
   }
 
   const zone = getDeliveryZone(parsed.data.neighborhoodId ?? "");
-  const deliveryFee = parsed.data.fulfillment === "delivery" ? zone?.fee ?? 0 : 0;
+  const deliveryFee = parsed.data.fulfillment === "delivery" ? (zone?.fee ?? 0) : 0;
   const etaMin =
-    parsed.data.fulfillment === "delivery"
-      ? zone?.etaMin ?? deliveryStore.defaultEtaMin
-      : 20;
+    parsed.data.fulfillment === "delivery" ? (zone?.etaMin ?? deliveryStore.defaultEtaMin) : 20;
   const etaMax =
-    parsed.data.fulfillment === "delivery"
-      ? zone?.etaMax ?? deliveryStore.defaultEtaMax
-      : 30;
+    parsed.data.fulfillment === "delivery" ? (zone?.etaMax ?? deliveryStore.defaultEtaMax) : 30;
   const total = subtotal + deliveryFee;
+  let persistenceClient: SupabaseClient | null = null;
+  let createdOrderId: string | null = null;
 
   try {
     const client = getSupabaseAdmin();
+    persistenceClient = client;
     const unit = await resolveDeliveryUnit(client);
     await assertDeliveryItemsAvailable(
       client,
       unit.id,
       parsed.data.items.map((item) => item.itemId),
     );
-    const [customerId, technicalProductId, code] = await Promise.all([
+    const [customerId, technicalProductId] = await Promise.all([
       upsertCustomer(client, unit.id, parsed.data),
       getTechnicalProductId(client, unit.id),
-      nextOrderCode(client, unit.id),
     ]);
     const orderId = randomUUID();
     const openedAt = new Date().toISOString();
     const whatsappStatus = parsed.data.whatsappOptIn ? "queued" : "not_sent";
+    let code = "";
 
-    await must(
-      "orders insert",
-      client.from("orders").insert({
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const candidateCode = await nextOrderCode(client, unit.id);
+      const { error } = await client.from("orders").insert({
         id: orderId,
         unit_id: unit.id,
-        code,
+        code: candidateCode,
         channel: "delivery",
         status: "pending_confirmation",
         table_id: null,
@@ -412,8 +392,21 @@ export async function POST(request: Request) {
         fiscal_status: "disabled",
         whatsapp_status: whatsappStatus,
         opened_at: openedAt,
-      }),
-    );
+      });
+
+      if (!error) {
+        code = candidateCode;
+        createdOrderId = orderId;
+        break;
+      }
+      if (error.code !== "23505" || attempt === 4) {
+        throw new Error(`orders insert: ${error.message}`);
+      }
+    }
+
+    if (!createdOrderId) {
+      throw new Error("Nao foi possivel reservar um codigo de pedido");
+    }
 
     await must(
       "order_items insert",
@@ -449,11 +442,14 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error("Public delivery order failed", error);
 
-    return responseIssue(
-      error instanceof Error
-        ? error.message
-        : "Nao foi possivel registrar o pedido",
-      500,
-    );
+    if (persistenceClient && createdOrderId) {
+      const cleanup = await persistenceClient.from("orders").delete().eq("id", createdOrderId);
+
+      if (cleanup.error) {
+        console.error("Public delivery cleanup failed", cleanup.error);
+      }
+    }
+
+    return responseIssue("Nao foi possivel registrar o pedido", 500);
   }
 }

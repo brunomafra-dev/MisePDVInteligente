@@ -10,6 +10,9 @@ import {
 import { parseJsonPayload, PayloadError, payloadErrorResponse } from "@/lib/security/request";
 import { apiRateLimit, enforceRateLimit } from "@/lib/security/rate-limit";
 import { hasEnabledModule, hasPlanFeature, type PlanFeature } from "@/lib/commercial-plans";
+import { buildPizzaDetails } from "@/lib/pizza-menu";
+import { getOrderFinancialSnapshot } from "@/lib/supabase/order-finance";
+import { buildAutomaticStockMovements } from "@/lib/supabase/order-stock";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -25,30 +28,73 @@ function orderRow(order: MiseMutation & { type: "create_order" }) {
     unit_id: order.order.unitId,
     code: order.order.code,
     channel: order.order.channel,
-    status: order.order.status,
+    status: "new",
     table_id: order.order.tableId ?? null,
     customer_id: order.order.customerId ?? null,
-    delivery_fee: order.order.deliveryFee,
+    delivery_fee: order.order.channel === "delivery" ? order.order.deliveryFee : 0,
     discount: order.order.discount,
     fiscal_status: order.order.fiscalStatus,
-    whatsapp_status: order.order.whatsappStatus,
-    opened_at: order.order.openedAt,
+    whatsapp_status: "not_sent",
+    opened_at: new Date().toISOString(),
   };
 }
 
-function orderItemRows(
+async function orderItemRows(
+  client: SupabaseClient,
+  unitId: string,
   orderId: string,
   items: Extract<MiseMutation, { type: "append_order_items" }>["items"],
 ) {
-  return items.map((item) => ({
-    id: item.id,
-    order_id: orderId,
-    product_id: item.productId,
-    quantity: item.quantity,
-    custom_name: item.name ?? null,
-    unit_price: item.unitPrice ?? null,
-    notes: item.notes ?? null,
-  }));
+  const productIds = [...new Set(items.map((item) => item.productId))];
+  const products = (await must(
+    "order item prices",
+    client.from("products").select("id, name, price").eq("unit_id", unitId).in("id", productIds),
+  )) as Array<{ id: string; name: string; price: number | string }>;
+  const productById = new Map(products.map((product) => [product.id, product]));
+
+  if (productById.size !== productIds.length) {
+    throw new AccessError("Produto nao pertence a unidade do usuario", 403);
+  }
+
+  return items.map((item) => {
+    const product = productById.get(item.productId);
+
+    if (!product) {
+      throw new AccessError("Produto nao pertence a unidade do usuario", 403);
+    }
+
+    if (item.configuration?.type === "pizza") {
+      const details = buildPizzaDetails(item.configuration);
+
+      if (!details || product.name !== details.baseProductName) {
+        throw new AccessError("Configuracao de pizza invalida", 400);
+      }
+
+      return {
+        id: item.id,
+        order_id: orderId,
+        product_id: item.productId,
+        quantity: item.quantity,
+        custom_name: details.name,
+        unit_price: details.unitPrice,
+        notes: details.notes,
+      };
+    }
+
+    if (item.name !== undefined || item.unitPrice !== undefined) {
+      throw new AccessError("Item personalizado precisa de configuracao valida", 400);
+    }
+
+    return {
+      id: item.id,
+      order_id: orderId,
+      product_id: item.productId,
+      quantity: item.quantity,
+      custom_name: null,
+      unit_price: Number(product.price),
+      notes: item.notes ?? null,
+    };
+  });
 }
 
 function movementRows(movements: Extract<MiseMutation, { type: "create_order" }>["movements"]) {
@@ -68,14 +114,15 @@ function movementRows(movements: Extract<MiseMutation, { type: "create_order" }>
 function paymentRow(
   payment: Extract<MiseMutation, { type: "pay_order" }>["payment"],
   orderId: string,
+  receivedAt: string,
 ) {
   return {
     id: payment.id,
     order_id: orderId,
     method: payment.method,
     amount: payment.amount,
-    external_id: payment.externalId ?? null,
-    received_at: payment.receivedAt,
+    external_id: null,
+    received_at: receivedAt,
   };
 }
 
@@ -184,6 +231,42 @@ function requireChannelAccess(profile: AuthenticatedProfile, channel: string) {
   }
 }
 
+const allowedOrderTransitions: Record<string, readonly string[]> = {
+  pending_confirmation: ["new", "cancelled"],
+  new: ["preparing"],
+  preparing: ["ready"],
+  ready: ["delivered"],
+  delivered: [],
+  paid: [],
+  cancelled: [],
+};
+
+function assertOrderTransition(
+  currentStatus: string,
+  nextStatus: string,
+  profile: AuthenticatedProfile,
+) {
+  if (currentStatus === nextStatus) return;
+
+  if (nextStatus === "paid") {
+    throw new AccessError("Use o recebimento para marcar um pedido como pago", 409);
+  }
+
+  if (!(allowedOrderTransitions[currentStatus] ?? []).includes(nextStatus)) {
+    throw new AccessError(`Transicao de pedido invalida: ${currentStatus} -> ${nextStatus}`, 409);
+  }
+
+  if (
+    profile.role === "kitchen" &&
+    !(
+      (currentStatus === "new" && nextStatus === "preparing") ||
+      (currentStatus === "preparing" && nextStatus === "ready")
+    )
+  ) {
+    throw new AccessError("Cozinha so pode avancar o fluxo de producao", 403);
+  }
+}
+
 async function assertRows(
   client: SupabaseClient,
   label: string,
@@ -213,8 +296,18 @@ async function assertOrderAccess(
 ) {
   const rows = (await must(
     "orders access",
-    client.from("orders").select("id, channel").eq("id", orderId).eq("unit_id", profile.unitId),
-  )) as Array<{ id: string; channel: string }>;
+    client
+      .from("orders")
+      .select("id, channel, status, table_id, code")
+      .eq("id", orderId)
+      .eq("unit_id", profile.unitId),
+  )) as Array<{
+    id: string;
+    channel: string;
+    status: string;
+    table_id: string | null;
+    code: string;
+  }>;
 
   if (rows.length !== 1) {
     throw new AccessError("Pedido nao pertence a unidade do usuario", 403);
@@ -282,6 +375,55 @@ function requireDeliveryAccess(commercialState: { planCode: string; enabledModul
   }
 }
 
+async function requireOpenCash(client: SupabaseClient, unitId: string) {
+  const sessions = (await must(
+    "open cash session",
+    client.from("cash_sessions").select("id").eq("unit_id", unitId).eq("status", "open").limit(1),
+  )) as Array<{ id: string }>;
+
+  if (sessions.length !== 1) {
+    throw new AccessError("Abra o caixa antes de vender ou receber", 409);
+  }
+}
+
+async function requireAvailableTable(
+  client: SupabaseClient,
+  tableId: string,
+  profile: AuthenticatedProfile,
+) {
+  const table = (await must(
+    "table availability",
+    client
+      .from("dining_tables")
+      .select("id, status")
+      .eq("id", tableId)
+      .eq("unit_id", profile.unitId)
+      .maybeSingle(),
+  )) as { id: string; status: string } | null;
+
+  if (!table) {
+    throw new AccessError("Mesa nao pertence a unidade do usuario", 403);
+  }
+  if (table.status !== "free") {
+    throw new AccessError("Mesa ja esta ocupada", 409);
+  }
+
+  const activeOrders = (await must(
+    "table active orders",
+    client
+      .from("orders")
+      .select("id")
+      .eq("unit_id", profile.unitId)
+      .eq("table_id", tableId)
+      .in("status", ["pending_confirmation", "new", "preparing", "ready", "delivered"])
+      .limit(1),
+  )) as Array<{ id: string }>;
+
+  if (activeOrders.length > 0) {
+    throw new AccessError("Mesa ja possui uma comanda ativa", 409);
+  }
+}
+
 async function assertRecipeAccess(
   client: SupabaseClient,
   mutation: Extract<MiseMutation, { type: "create_recipe_item" }>,
@@ -320,20 +462,35 @@ async function authorizeMutation(
     case "create_order": {
       ensureUnit(mutation.order.unitId, profile);
       requireChannelAccess(profile, mutation.order.channel);
+      if (mutation.order.status !== "new" || mutation.order.payments.length > 0) {
+        throw new AccessError("Novo pedido deve iniciar aberto e sem pagamentos", 400);
+      }
+      if (mutation.order.discount > 0 && profile.role !== "owner" && profile.role !== "manager") {
+        throw new AccessError("Desconto exige perfil de gerente ou dono", 403);
+      }
+      if (mutation.order.fiscalStatus !== "disabled" && mutation.order.fiscalStatus !== "pending") {
+        throw new AccessError("Novo pedido nao pode iniciar com status fiscal concluido", 400);
+      }
+      if (mutation.order.channel === "table") {
+        if (!mutation.order.tableId) {
+          throw new AccessError("Pedido de mesa exige uma mesa", 400);
+        }
+
+        await requireAvailableTable(client, mutation.order.tableId, profile);
+      } else if (mutation.order.tableId) {
+        throw new AccessError("Somente pedido de mesa pode informar mesa", 400);
+      }
+      if (mutation.order.channel !== "delivery" && mutation.order.deliveryFee !== 0) {
+        throw new AccessError("Taxa de entrega so pode ser usada no delivery", 400);
+      }
       if (mutation.order.channel === "delivery") {
         requireDeliveryAccess(commercialState);
-      }
-      if (mutation.movements.length > 0) {
-        requirePlanFeature(
-          commercialState.planCode,
-          "autoStock",
-          "Baixa automatica de estoque nao esta liberada neste plano",
-        );
+      } else {
+        await requireOpenCash(client, profile.unitId);
       }
       if (mutation.order.fiscalStatus !== "disabled" && !commercialState.fiscalEnabled) {
         throw new AccessError("Fiscal NFC-e nao esta habilitado para esta unidade", 403);
       }
-      mutation.movements.forEach((movement) => ensureUnit(movement.unitId, profile));
       await assertRows(
         client,
         "order product access",
@@ -352,22 +509,29 @@ async function authorizeMutation(
           profile,
         );
       }
+      if (mutation.order.customerId) {
+        await assertRows(
+          client,
+          "order customer access",
+          "customers",
+          "id",
+          [mutation.order.customerId],
+          profile,
+        );
+      }
       break;
     }
     case "append_order_items": {
       const order = await assertOrderAccess(client, mutation.orderId, profile);
       requireChannelAccess(profile, order.channel);
+      if (!(order.status === "new" || order.status === "preparing")) {
+        throw new AccessError("Pedido encerrado nao aceita novos itens", 409);
+      }
       if (order.channel === "delivery") {
         requireDeliveryAccess(commercialState);
+      } else {
+        await requireOpenCash(client, profile.unitId);
       }
-      if (mutation.movements.length > 0) {
-        requirePlanFeature(
-          commercialState.planCode,
-          "autoStock",
-          "Baixa automatica de estoque nao esta liberada neste plano",
-        );
-      }
-      mutation.movements.forEach((movement) => ensureUnit(movement.unitId, profile));
       await assertRows(
         client,
         "append product access",
@@ -385,6 +549,24 @@ async function authorizeMutation(
         requireChannelAccess(profile, order.channel);
       }
 
+      if (mutation.status === "paid") {
+        if (!hasPermission(profile.role, "manage_cash")) {
+          throw new AccessError("Somente o caixa pode encerrar um pedido sem saldo", 403);
+        }
+        if (order.status === "paid" || order.status === "cancelled") {
+          throw new AccessError("Pedido ja esta encerrado", 409);
+        }
+
+        await requireOpenCash(client, profile.unitId);
+        const financial = await getOrderFinancialSnapshot(client, profile.unitId, mutation.orderId);
+
+        if (financial.due > 0.009) {
+          throw new AccessError("Use o recebimento para encerrar um pedido com saldo", 409);
+        }
+
+        break;
+      }
+
       if (
         order.channel !== "delivery" &&
         (mutation.status === "preparing" || mutation.status === "ready")
@@ -395,10 +577,16 @@ async function authorizeMutation(
           "KDS/cozinha nao esta liberado neste plano",
         );
       }
+      assertOrderTransition(order.status, mutation.status, profile);
       break;
     }
     case "update_whatsapp_status": {
-      await assertOrderAccess(client, mutation.orderId, profile);
+      const order = await assertOrderAccess(client, mutation.orderId, profile);
+      if (order.channel !== "delivery") {
+        throw new AccessError("WhatsApp de status e exclusivo para pedidos delivery", 400);
+      }
+      requireChannelAccess(profile, order.channel);
+      requireDeliveryAccess(commercialState);
       break;
     }
     case "update_delivery_item_availability": {
@@ -407,7 +595,52 @@ async function authorizeMutation(
       break;
     }
     case "pay_order": {
-      await assertOrderAccess(client, mutation.orderId, profile);
+      const order = await assertOrderAccess(client, mutation.orderId, profile);
+      requireChannelAccess(profile, order.channel);
+      await requireOpenCash(client, profile.unitId);
+      if (order.channel === "delivery" && order.status !== "delivered") {
+        throw new AccessError(
+          "Recebimento manual do delivery so pode ser registrado depois da entrega",
+          409,
+        );
+      }
+      const existingPayment = (await must(
+        "payment idempotency",
+        client
+          .from("payments")
+          .select("id, order_id, amount, method")
+          .eq("id", mutation.payment.id)
+          .maybeSingle(),
+      )) as { id: string; order_id: string; amount: number | string; method: string } | null;
+
+      if (existingPayment) {
+        if (
+          existingPayment.order_id !== mutation.orderId ||
+          Math.abs(Number(existingPayment.amount) - mutation.payment.amount) > 0.009 ||
+          existingPayment.method !== mutation.payment.method
+        ) {
+          throw new AccessError("Identificador de pagamento ja utilizado", 409);
+        }
+      } else {
+        const financial = await getOrderFinancialSnapshot(client, profile.unitId, mutation.orderId);
+
+        if (order.status === "cancelled" || order.status === "paid") {
+          throw new AccessError("Pedido encerrado nao pode receber pagamento", 409);
+        }
+        if (financial.due <= 0) {
+          throw new AccessError("Pedido nao possui saldo pendente", 409);
+        }
+        if (Math.abs(financial.due - mutation.payment.amount) > 0.009) {
+          throw new AccessError(
+            `Pagamento deve quitar o saldo de R$ ${financial.due.toFixed(2)}`,
+            400,
+          );
+        }
+      }
+
+      if ((order.table_id ?? undefined) !== mutation.tableId) {
+        throw new AccessError("Mesa informada nao corresponde ao pedido", 400);
+      }
       if (mutation.tableId) {
         await assertRows(
           client,
@@ -420,18 +653,38 @@ async function authorizeMutation(
       }
       break;
     }
+    case "open_cash": {
+      ensureUnit(mutation.cashSession.unitId, profile);
+      const sessions = (await must(
+        "cash session opening",
+        client
+          .from("cash_sessions")
+          .select("id")
+          .eq("unit_id", profile.unitId)
+          .eq("status", "open")
+          .limit(1),
+      )) as Array<{ id: string }>;
+
+      if (sessions.length > 0) {
+        throw new AccessError("Ja existe um caixa aberto nesta unidade", 409);
+      }
+      break;
+    }
     case "close_cash": {
       const rows = (await must(
         "cash session access",
         client
           .from("cash_sessions")
-          .select("id")
+          .select("id, status")
           .eq("id", mutation.cashSessionId)
           .eq("unit_id", profile.unitId),
-      )) as Array<{ id: string }>;
+      )) as Array<{ id: string; status: string }>;
 
       if (rows.length !== 1) {
         throw new AccessError("Caixa nao pertence a unidade do usuario", 403);
+      }
+      if (rows[0].status !== "open") {
+        throw new AccessError("Caixa ja esta fechado", 409);
       }
       break;
     }
@@ -454,6 +707,9 @@ async function authorizeMutation(
     }
     case "stock_adjustment": {
       ensureUnit(mutation.movement.unitId, profile);
+      if (mutation.movement.orderId) {
+        throw new AccessError("Ajuste manual nao pode ser vinculado a pedido", 400);
+      }
       await assertRows(
         client,
         "stock ingredient access",
@@ -466,6 +722,19 @@ async function authorizeMutation(
         if (mutation.lot.ingredientId !== mutation.movement.ingredientId) {
           throw new AccessError("Lote e movimento precisam usar o mesmo insumo", 400);
         }
+        if (
+          mutation.movement.type !== "receipt" ||
+          mutation.movement.quantity <= 0 ||
+          Math.abs(mutation.lot.quantity - mutation.movement.quantity) > 0.0001
+        ) {
+          throw new AccessError("Entrada de lote precisa corresponder ao movimento", 400);
+        }
+        if (
+          !/^\d{4}-\d{2}-\d{2}$/.test(mutation.lot.expiresAt) ||
+          mutation.lot.expiresAt < new Date().toISOString().slice(0, 10)
+        ) {
+          throw new AccessError("Lote recebido nao pode estar vencido", 400);
+        }
         await assertRows(
           client,
           "stock lot ingredient access",
@@ -474,6 +743,8 @@ async function authorizeMutation(
           [mutation.lot.ingredientId],
           profile,
         );
+      } else if (mutation.movement.quantity > 0) {
+        throw new AccessError("Entrada de estoque precisa informar o lote", 400);
       }
       break;
     }
@@ -490,6 +761,16 @@ async function authorizeMutation(
 
       if (rows.length !== 1 || mutation.unit.organizationId !== mutation.organization.id) {
         throw new AccessError("Configuracao nao pertence a unidade do usuario", 403);
+      }
+      if (profile.role !== "owner") {
+        const organization = (await must(
+          "organization settings access",
+          client.from("organizations").select("name").eq("id", mutation.organization.id).single(),
+        )) as { name: string };
+
+        if (organization.name !== mutation.organization.name) {
+          throw new AccessError("Somente o dono pode alterar o nome da organizacao", 403);
+        }
       }
       break;
     }
@@ -512,6 +793,8 @@ async function authorizeMutation(
       break;
     }
   }
+
+  return commercialState;
 }
 
 async function insertMovements(
@@ -520,6 +803,7 @@ async function insertMovements(
 ) {
   if (movements.length === 0) return;
 
+  await assertSufficientLots(client, movements);
   await must(
     "inventory_movements",
     client.from("inventory_movements").insert(movementRows(movements)),
@@ -527,10 +811,38 @@ async function insertMovements(
   await deductLotsForMovements(client, movements);
 }
 
+async function assertSufficientLots(
+  client: SupabaseClient,
+  movements: Extract<MiseMutation, { type: "create_order" }>["movements"],
+) {
+  const today = new Date().toISOString().slice(0, 10);
+
+  for (const movement of movements) {
+    if (movement.quantity >= 0) continue;
+
+    const lots = (await must(
+      "inventory_lots availability",
+      client
+        .from("inventory_lots")
+        .select("quantity")
+        .eq("ingredient_id", movement.ingredientId)
+        .gt("quantity", 0)
+        .gte("expires_at", today),
+    )) as Array<{ quantity: number | string }>;
+    const available = lots.reduce((sum, lot) => sum + Number(lot.quantity), 0);
+
+    if (available + 0.0001 < Math.abs(movement.quantity)) {
+      throw new AccessError("Estoque insuficiente para concluir a operacao", 409);
+    }
+  }
+}
+
 async function deductLotsForMovements(
   client: SupabaseClient,
   movements: Extract<MiseMutation, { type: "create_order" }>["movements"],
 ) {
+  const today = new Date().toISOString().slice(0, 10);
+
   for (const movement of movements) {
     if (movement.quantity >= 0) continue;
 
@@ -542,6 +854,7 @@ async function deductLotsForMovements(
         .select("id, quantity")
         .eq("ingredient_id", movement.ingredientId)
         .gt("quantity", 0)
+        .gte("expires_at", today)
         .order("expires_at", { ascending: true }),
     )) as DbLot[];
 
@@ -555,62 +868,166 @@ async function deductLotsForMovements(
 
       await must(
         "inventory_lots update",
-        client.from("inventory_lots").update({ quantity: nextQuantity }).eq("id", lot.id),
+        client
+          .from("inventory_lots")
+          .update({ quantity: nextQuantity })
+          .eq("id", lot.id)
+          .eq("ingredient_id", movement.ingredientId),
       );
+    }
+
+    if (remaining > 0.0001) {
+      throw new Error("Estoque mudou durante a baixa; tente novamente");
     }
   }
 }
 
-async function handleMutation(client: SupabaseClient, mutation: MiseMutation) {
+async function handleMutation(
+  client: SupabaseClient,
+  mutation: MiseMutation,
+  profile: AuthenticatedProfile,
+  commercialState: Awaited<ReturnType<typeof getCommercialState>>,
+) {
   switch (mutation.type) {
     case "create_order": {
-      await must("orders", client.from("orders").insert(orderRow(mutation)));
-      await must(
-        "order_items",
-        client.from("order_items").insert(orderItemRows(mutation.order.id, mutation.order.items)),
+      const items = await orderItemRows(
+        client,
+        profile.unitId,
+        mutation.order.id,
+        mutation.order.items,
       );
-      await insertMovements(client, mutation.movements);
+      const subtotal = items.reduce(
+        (sum, item) => sum + item.quantity * Number(item.unit_price),
+        0,
+      );
+
+      if (mutation.order.discount > subtotal + 0.009) {
+        throw new AccessError("Desconto nao pode ultrapassar o subtotal do pedido", 400);
+      }
+      const movements = hasPlanFeature(commercialState.planCode, "autoStock")
+        ? await buildAutomaticStockMovements({
+            client,
+            unitId: profile.unitId,
+            orderId: mutation.order.id,
+            orderCode: mutation.order.code,
+            items: mutation.order.items,
+          })
+        : [];
+
+      await assertSufficientLots(client, movements);
+      await must("orders", client.from("orders").insert(orderRow(mutation)));
+      await must("order_items", client.from("order_items").insert(items));
+      if (movements.length > 0) {
+        await insertMovements(client, movements);
+      }
 
       if (mutation.order.tableId) {
         await must(
           "dining_tables",
-          client.from("dining_tables").update({ status: "open" }).eq("id", mutation.order.tableId),
+          client
+            .from("dining_tables")
+            .update({ status: "open" })
+            .eq("id", mutation.order.tableId)
+            .eq("unit_id", profile.unitId)
+            .eq("status", "free"),
         );
       }
       break;
     }
     case "append_order_items": {
-      await must(
-        "order_items",
-        client.from("order_items").insert(orderItemRows(mutation.orderId, mutation.items)),
-      );
-      await insertMovements(client, mutation.movements);
+      const order = (await must(
+        "append order",
+        client
+          .from("orders")
+          .select("code")
+          .eq("id", mutation.orderId)
+          .eq("unit_id", profile.unitId)
+          .single(),
+      )) as { code: string };
+      const items = await orderItemRows(client, profile.unitId, mutation.orderId, mutation.items);
+      const movements = hasPlanFeature(commercialState.planCode, "autoStock")
+        ? await buildAutomaticStockMovements({
+            client,
+            unitId: profile.unitId,
+            orderId: mutation.orderId,
+            orderCode: order.code,
+            items: mutation.items,
+          })
+        : [];
+
+      await assertSufficientLots(client, movements);
+      await must("order_items", client.from("order_items").insert(items));
+      if (movements.length > 0) {
+        await insertMovements(client, movements);
+      }
       break;
     }
     case "update_order_status": {
-      await must(
-        "orders",
-        client.from("orders").update({ status: mutation.status }).eq("id", mutation.orderId),
-      );
+      if (mutation.status === "paid") {
+        const financial = await getOrderFinancialSnapshot(client, profile.unitId, mutation.orderId);
+        const closedAt = new Date().toISOString();
+
+        await must(
+          "orders",
+          client
+            .from("orders")
+            .update({ status: "paid", closed_at: closedAt })
+            .eq("id", mutation.orderId)
+            .eq("unit_id", profile.unitId),
+        );
+        if (financial.tableId) {
+          await must(
+            "dining_tables",
+            client
+              .from("dining_tables")
+              .update({ status: "free" })
+              .eq("id", financial.tableId)
+              .eq("unit_id", profile.unitId),
+          );
+        }
+      } else {
+        await must(
+          "orders",
+          client
+            .from("orders")
+            .update({ status: mutation.status })
+            .eq("id", mutation.orderId)
+            .eq("unit_id", profile.unitId),
+        );
+      }
       break;
     }
     case "pay_order": {
+      const existingPayment = (await must(
+        "payment timestamp",
+        client.from("payments").select("received_at").eq("id", mutation.payment.id).maybeSingle(),
+      )) as { received_at: string } | null;
+      const receivedAt = existingPayment?.received_at ?? new Date().toISOString();
+
       await must(
         "payments",
-        client.from("payments").upsert(paymentRow(mutation.payment, mutation.orderId)),
+        client.from("payments").upsert(paymentRow(mutation.payment, mutation.orderId, receivedAt), {
+          onConflict: "id",
+          ignoreDuplicates: true,
+        }),
       );
       await must(
         "orders",
         client
           .from("orders")
-          .update({ status: "paid", closed_at: mutation.payment.receivedAt })
-          .eq("id", mutation.orderId),
+          .update({ status: "paid", closed_at: receivedAt })
+          .eq("id", mutation.orderId)
+          .eq("unit_id", profile.unitId),
       );
 
       if (mutation.tableId) {
         await must(
           "dining_tables",
-          client.from("dining_tables").update({ status: "free" }).eq("id", mutation.tableId),
+          client
+            .from("dining_tables")
+            .update({ status: "free" })
+            .eq("id", mutation.tableId)
+            .eq("unit_id", profile.unitId),
         );
       }
       break;
@@ -636,14 +1053,58 @@ async function handleMutation(client: SupabaseClient, mutation: MiseMutation) {
       );
       break;
     }
+    case "open_cash": {
+      const openedAt = new Date().toISOString();
+
+      const { error } = await client.from("cash_sessions").insert({
+        id: mutation.cashSession.id,
+        unit_id: profile.unitId,
+        opened_by: profile.id,
+        opened_at: openedAt,
+        opening_amount: mutation.cashSession.openingAmount,
+        expected_amount: mutation.cashSession.openingAmount,
+        status: "open",
+      });
+
+      if (error) {
+        if (error.code === "23505") {
+          throw new AccessError("Ja existe um caixa aberto nesta unidade", 409);
+        }
+
+        throw new Error(`cash_sessions: ${error.message}`);
+      }
+      break;
+    }
     case "close_cash": {
+      const session = (await must(
+        "cash session closing",
+        client
+          .from("cash_sessions")
+          .select("opening_amount, opened_at")
+          .eq("id", mutation.cashSessionId)
+          .eq("unit_id", profile.unitId)
+          .single(),
+      )) as { opening_amount: number | string; opened_at: string };
+      const payments = (await must(
+        "cash payments closing",
+        client
+          .from("payments")
+          .select("amount, orders!inner(unit_id)")
+          .eq("method", "cash")
+          .eq("orders.unit_id", profile.unitId)
+          .gte("received_at", session.opened_at),
+      )) as Array<{ amount: number | string }>;
+      const expectedAmount =
+        Number(session.opening_amount) +
+        payments.reduce((sum, payment) => sum + Number(payment.amount), 0);
+
       await must(
         "cash_sessions",
         client
           .from("cash_sessions")
           .update({
             status: "closed",
-            expected_amount: mutation.expectedAmount,
+            expected_amount: Number(expectedAmount.toFixed(2)),
             closed_at: new Date().toISOString(),
           })
           .eq("id", mutation.cashSessionId),
@@ -691,21 +1152,52 @@ async function handleMutation(client: SupabaseClient, mutation: MiseMutation) {
       break;
     }
     case "stock_adjustment": {
+      const ingredient = (await must(
+        "stock adjustment ingredient",
+        client
+          .from("ingredients")
+          .select("average_cost")
+          .eq("id", mutation.movement.ingredientId)
+          .eq("unit_id", profile.unitId)
+          .single(),
+      )) as { average_cost: number | string };
+      const createdAt = new Date().toISOString();
+      const canonicalMovement = {
+        ...mutation.movement,
+        orderId: undefined,
+        type: mutation.movement.quantity > 0 ? ("receipt" as const) : ("manual_exit" as const),
+        costImpact: Number(
+          (Math.abs(mutation.movement.quantity) * Number(ingredient.average_cost)).toFixed(2),
+        ),
+        createdAt,
+      };
+
       if (mutation.lot) {
-        await must("inventory_lots", client.from("inventory_lots").insert(lotRow(mutation.lot)));
+        await must(
+          "inventory_lots",
+          client.from("inventory_lots").insert(
+            lotRow({
+              ...mutation.lot,
+              quantity: mutation.movement.quantity,
+              receivedAt: createdAt.slice(0, 10),
+            }),
+          ),
+        );
       }
 
-      await insertMovements(client, [mutation.movement]);
+      await insertMovements(client, [canonicalMovement]);
       break;
     }
     case "update_unit_settings": {
-      await must(
-        "organizations",
-        client
-          .from("organizations")
-          .update(organizationSettingsRow(mutation.organization))
-          .eq("id", mutation.organization.id),
-      );
+      if (profile.role === "owner") {
+        await must(
+          "organizations",
+          client
+            .from("organizations")
+            .update(organizationSettingsRow(mutation.organization))
+            .eq("id", mutation.organization.id),
+        );
+      }
       await must(
         "restaurant_units",
         client
@@ -787,8 +1279,8 @@ export async function POST(request: Request) {
     const client = getSupabaseAdmin();
     const profile = await getAuthenticatedProfile(request, client);
 
-    await authorizeMutation(client, parsed.data, profile);
-    await handleMutation(client, parsed.data);
+    const commercialState = await authorizeMutation(client, parsed.data, profile);
+    await handleMutation(client, parsed.data, profile, commercialState);
 
     return Response.json({ ok: true });
   } catch (error) {

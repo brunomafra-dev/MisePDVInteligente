@@ -1,5 +1,4 @@
 import Link from "next/link";
-import Image from "next/image";
 import type { Metadata } from "next";
 import {
   ArrowRight,
@@ -182,13 +181,69 @@ export default function Home() {
 
           <div className="relative">
             <div className="rounded-[28px] border border-[rgba(18,45,34,0.12)] bg-white/78 p-3 shadow-[0_35px_80px_-55px_rgba(15,23,42,0.5)] backdrop-blur">
-              <Image
-                src="/mise-preview.png"
-                alt="Preview do painel Mise"
-                width={1280}
-                height={900}
-                className="w-full rounded-[22px] border border-border object-cover"
-              />
+              <div className="overflow-hidden rounded-[22px] border border-border bg-[#f7f8f5]">
+                <div className="flex items-center justify-between border-b border-border bg-white px-5 py-4">
+                  <div className="flex items-center gap-3">
+                    <BrandMark />
+                    <div>
+                      <p className="text-sm font-semibold">Bistrô Alameda</p>
+                      <p className="text-xs text-muted-foreground">Visao geral da operacao</p>
+                    </div>
+                  </div>
+                  <Badge variant="neutral">Demonstração</Badge>
+                </div>
+                <div className="grid gap-3 p-4 sm:grid-cols-3">
+                  {[
+                    ["Vendas no exemplo", "R$ 3.842,50"],
+                    ["Pedidos no exemplo", "12"],
+                    ["CMV estimado", "31,8%"],
+                  ].map(([label, value]) => (
+                    <div key={label} className="rounded-xl border border-border bg-white p-4">
+                      <p className="text-xs text-muted-foreground">{label}</p>
+                      <p className="mt-2 text-xl font-semibold">{value}</p>
+                    </div>
+                  ))}
+                </div>
+                <div className="grid gap-3 px-4 pb-4 md:grid-cols-[1.2fr_0.8fr]">
+                  <div className="rounded-xl border border-border bg-white p-4">
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm font-semibold">Pedidos recentes</p>
+                      <Badge variant="neutral">Dados ilustrativos</Badge>
+                    </div>
+                    <div className="mt-3 grid gap-2 text-sm">
+                      {[
+                        ["#184 · Mesa 07", "Em preparo"],
+                        ["#183 · Balcao", "Pronto"],
+                        ["#182 · Delivery", "Confirmado"],
+                      ].map(([order, status]) => (
+                        <div
+                          key={order}
+                          className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2.5"
+                        >
+                          <span className="font-medium">{order}</span>
+                          <span className="text-muted-foreground">{status}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="rounded-xl border border-border bg-[#153d2d] p-4 text-white">
+                    <p className="text-sm font-semibold">Cozinha</p>
+                    <p className="mt-1 text-xs text-white/70">Fila atual por etapa</p>
+                    <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+                      {[
+                        ["Novos", "4"],
+                        ["Preparo", "6"],
+                        ["Prontos", "2"],
+                      ].map(([label, value]) => (
+                        <div key={label} className="rounded-lg bg-white/10 px-2 py-3">
+                          <p className="text-lg font-semibold">{value}</p>
+                          <p className="text-[10px] text-white/70">{label}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -341,9 +396,9 @@ export default function Home() {
               Um restaurante completo para demonstrar o fluxo certo
             </h2>
             <p className="mt-4 text-base leading-7 text-muted-foreground">
-              A Casa Aurora representa uma operacao variada, com pratos, lanches, pizzas, porcoes e
-              bebidas. Assim o Mise demonstra fluxos reais sem ficar preso a um unico tipo de
-              restaurante.
+              O Bistrô Alameda representa uma operacao variada, com pratos, lanches, pizzas,
+              porcoes e bebidas. Assim o Mise demonstra fluxos reais sem ficar preso a um unico
+              tipo de restaurante.
             </p>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">

@@ -55,6 +55,7 @@ import {
   pizzaSizes,
   pizzaToppings,
   type PizzaBuilderState,
+  type PizzaConfiguration,
   type PizzaSizeId,
 } from "@/lib/pizza-menu";
 import {
@@ -118,6 +119,7 @@ type ComposerCustomItem = {
   unitPrice: number;
   quantity: number;
   notes?: string;
+  configuration: PizzaConfiguration;
 };
 
 type ComposerState = {
@@ -260,6 +262,10 @@ const measureLabel: Record<UnitMeasure, string> = {
 
 function getCurrentIso() {
   return new Date().toISOString();
+}
+
+function dateFromToday(days: number) {
+  return new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
 function createId() {
@@ -591,9 +597,18 @@ export function MiseApp({
         .map((order) => order.id),
     ),
   );
+  const mutationQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const mutationFailureVersionRef = useRef(0);
+  const mutationActivityVersionRef = useRef(0);
+  const pendingMutationCountRef = useRef(0);
+  const operationalRefreshSequenceRef = useRef(0);
+  const cashMutationPendingRef = useRef(false);
+  const [cashMutationPending, setCashMutationPending] = useState(false);
   const [activity, setActivity] = useState<string[]>([
     `Mise iniciado na unidade ${initialData.unit.name}`,
-    "Caixa aberto com R$ 150,00 de fundo",
+    initialData.cashSession.status === "open"
+      ? `Caixa aberto com ${formatCurrency(initialData.cashSession.openingAmount)} de fundo`
+      : "Caixa fechado; abra um novo turno antes de vender",
   ]);
   useEffect(() => {
     const interval = window.setInterval(() => setClockIso(getCurrentIso()), 10_000);
@@ -622,14 +637,30 @@ export function MiseApp({
     let cancelled = false;
 
     async function refreshOperationalData() {
+      if (pendingMutationCountRef.current > 0) return;
+
+      const refreshSequence = operationalRefreshSequenceRef.current + 1;
+      operationalRefreshSequenceRef.current = refreshSequence;
+      const mutationVersionAtRequest = mutationActivityVersionRef.current;
+
       try {
         const response = await fetch("/api/mise/data", {
           cache: "no-store",
           headers: { Authorization: `Bearer ${accessToken}` },
+          signal: AbortSignal.timeout(10_000),
         });
         const result = (await response.json().catch(() => null)) as { data?: MiseData } | null;
 
-        if (!response.ok || !result?.data || cancelled) return;
+        if (
+          !response.ok ||
+          !result?.data ||
+          cancelled ||
+          pendingMutationCountRef.current > 0 ||
+          operationalRefreshSequenceRef.current !== refreshSequence ||
+          mutationActivityVersionRef.current !== mutationVersionAtRequest
+        ) {
+          return;
+        }
 
         const next = result.data;
         const liveDeliveryOrders = next.orders.filter(
@@ -671,6 +702,7 @@ export function MiseApp({
 
     return () => {
       cancelled = true;
+      operationalRefreshSequenceRef.current += 1;
       window.clearInterval(interval);
     };
   }, [accessToken, currentUser?.role, dataSource?.source]);
@@ -731,21 +763,39 @@ export function MiseApp({
     [data.ingredients, data.products, data.recipe],
   );
   const kitchenCounts = useMemo(() => calculateKitchenCounts(orders), [orders]);
-  const paidOrders = orders.filter((order) => order.status === "paid");
+  const currentDay = new Date(clockIso).toLocaleDateString("en-CA");
+  const dailyOrders = orders.filter(
+    (order) => new Date(order.openedAt).toLocaleDateString("en-CA") === currentDay,
+  );
+  const paidOrders = dailyOrders.filter((order) => order.status === "paid");
   const openOrders = orders.filter((order) => !["paid", "cancelled"].includes(order.status));
   const paidTotal = paidOrders.reduce(
     (sum, order) => sum + calculateOrderTotals(order, data.products).paid,
     0,
   );
-  const projectedTotal = orders.reduce(
+  const projectedTotal = dailyOrders.reduce(
     (sum, order) => sum + calculateOrderTotals(order, data.products).total,
     0,
   );
   const saleCost = movements
-    .filter((movement) => movement.type === "sale" || movement.type === "waste")
+    .filter(
+      (movement) =>
+        (movement.type === "sale" || movement.type === "waste") &&
+        new Date(movement.createdAt).toLocaleDateString("en-CA") === currentDay,
+    )
     .reduce((sum, movement) => sum + movement.costImpact, 0);
   const cmv = projectedTotal > 0 ? saleCost / projectedTotal : 0;
-  const closing = closeCashSession(cashSession, paidOrders, data.products);
+  const cashOpenedAt = Date.parse(cashSession.openedAt);
+  const cashOrders = orders
+    .map((order) => ({
+      ...order,
+      payments: order.payments.filter(
+        (payment) =>
+          Number.isFinite(cashOpenedAt) && Date.parse(payment.receivedAt) >= cashOpenedAt,
+      ),
+    }))
+    .filter((order) => order.payments.length > 0);
+  const closing = closeCashSession(cashSession, cashOrders, data.products);
   const riskLots = stockPositions.filter(
     (position) =>
       position.status !== "ok" ||
@@ -794,12 +844,47 @@ export function MiseApp({
     setActivity((current) => [message, ...current].slice(0, 6));
   }
 
-  async function persistMutation(mutation: MiseMutation) {
-    if (dataSource?.source !== "supabase") return;
+  async function restoreOperationalSnapshot() {
+    if (dataSource?.source !== "supabase" || !accessToken) return false;
+
+    operationalRefreshSequenceRef.current += 1;
+
+    const response = await fetch("/api/mise/data", {
+      cache: "no-store",
+      headers: { Authorization: `Bearer ${accessToken}` },
+      signal: AbortSignal.timeout(10_000),
+    });
+    const result = (await response.json().catch(() => null)) as { data?: MiseData } | null;
+
+    if (!response.ok || !result?.data) return false;
+
+    const next = result.data;
+
+    setOrganization(cloneData(next.organization));
+    setUnit(cloneData(next.unit));
+    setCustomers(cloneData(next.customers));
+    setUsers(cloneData(next.users));
+    setIngredients(cloneData(next.ingredients));
+    setOrders(cloneData(next.orders));
+    setDeliveryDetails(cloneData(next.deliveryDetails));
+    setDeliveryAvailability(cloneData(next.deliveryAvailability));
+    setLots(cloneData(next.lots));
+    setMovements(cloneData(next.movements));
+    setProducts(cloneData(next.products));
+    setRecipe(cloneData(next.recipe));
+    setTables(cloneData(next.tables));
+    setCashSession(cloneData(next.cashSession));
+    operationalRefreshSequenceRef.current += 1;
+
+    return true;
+  }
+
+  async function performMutation(mutation: MiseMutation) {
+    if (dataSource?.source !== "supabase") return true;
 
     if (!accessToken) {
       log("Login obrigatorio para salvar no Supabase");
-      return;
+      return false;
     }
 
     try {
@@ -811,6 +896,7 @@ export function MiseApp({
           "Content-Type": "application/json",
         },
         body: JSON.stringify(mutation),
+        signal: AbortSignal.timeout(15_000),
       });
 
       if (!response.ok) {
@@ -820,13 +906,47 @@ export function MiseApp({
 
         throw new Error(result?.error ?? "Falha ao salvar no Supabase");
       }
+
+      return true;
     } catch (error) {
       log(
         error instanceof Error
           ? `Nao salvou no Supabase: ${error.message}`
           : "Nao salvou no Supabase",
       );
+      const restored = await restoreOperationalSnapshot().catch(() => false);
+
+      if (!restored) {
+        log("Estado local incerto; recarregando os dados operacionais");
+        window.location.reload();
+      }
+      return false;
     }
+  }
+
+  function persistMutation(mutation: MiseMutation) {
+    const scheduledVersion = mutationFailureVersionRef.current;
+    mutationActivityVersionRef.current += 1;
+    pendingMutationCountRef.current += 1;
+    const operation = mutationQueueRef.current.then(async () => {
+      if (scheduledVersion !== mutationFailureVersionRef.current) return false;
+
+      const saved = await performMutation(mutation);
+
+      if (!saved) mutationFailureVersionRef.current += 1;
+
+      return saved;
+    });
+    const trackedOperation = operation.finally(() => {
+      pendingMutationCountRef.current = Math.max(0, pendingMutationCountRef.current - 1);
+    });
+
+    mutationQueueRef.current = trackedOperation.then(
+      () => undefined,
+      () => undefined,
+    );
+
+    return trackedOperation;
   }
 
   function timestamp() {
@@ -855,6 +975,16 @@ export function MiseApp({
       existingOrderId?: string;
     } = {},
   ) {
+    if (channel !== "delivery" && cashMutationPendingRef.current) {
+      log("Aguarde a operacao do caixa terminar");
+      return;
+    }
+
+    if (channel !== "delivery" && cashSession.status !== "open") {
+      log("Abra o caixa antes de iniciar uma venda presencial");
+      return;
+    }
+
     if (channel === "delivery" && !canHandleDelivery(currentUser?.role)) {
       log("Perfil sem acesso ao delivery");
       return;
@@ -1020,6 +1150,15 @@ export function MiseApp({
   function submitComposer() {
     if (!composer) return;
 
+    if (composer.channel !== "delivery" && cashMutationPendingRef.current) {
+      log("Aguarde a operacao do caixa terminar");
+      return;
+    }
+    if (composer.channel !== "delivery" && cashSession.status !== "open") {
+      log("Abra o caixa antes de salvar uma venda presencial");
+      return;
+    }
+
     const catalogItems = Object.entries(composer.items)
       .filter(([, quantity]) => quantity > 0)
       .map(([productId, quantity]) => ({
@@ -1035,6 +1174,7 @@ export function MiseApp({
       notes: item.notes,
       name: item.name,
       unitPrice: item.unitPrice,
+      configuration: item.configuration,
     }));
     const selectedItems = [...catalogItems, ...customItems];
 
@@ -1055,6 +1195,15 @@ export function MiseApp({
 
     if (composer.channel === "delivery" && !hasDeliveryAccess(organization)) {
       log("Delivery proprio faz parte do plano Operacao ou modulo adicional");
+      return;
+    }
+
+    if (
+      Number(composer.discount) > 0 &&
+      currentUser?.role !== "owner" &&
+      currentUser?.role !== "manager"
+    ) {
+      log("Desconto exige aprovacao de gerente ou dono");
       return;
     }
 
@@ -1109,7 +1258,10 @@ export function MiseApp({
       return;
     }
 
-    const maxCode = Math.max(...orders.map((order) => Number(order.code)), 100);
+    const numericOrderCodes = orders
+      .map((order) => Number(order.code))
+      .filter((value) => Number.isSafeInteger(value) && value >= 100);
+    const maxCode = Math.max(...numericOrderCodes, 100);
     const code = String(maxCode + 1);
     const order: Order = {
       id: createId(),
@@ -1125,7 +1277,7 @@ export function MiseApp({
       discount: Math.max(0, Number(composer.discount) || 0),
       payments: [],
       fiscalStatus: data.unit.fiscalEnabled ? "pending" : "disabled",
-      whatsappStatus: composer.channel === "delivery" ? "queued" : "not_sent",
+      whatsappStatus: "not_sent",
     };
     const stockMovements = hasPlanFeature(organization.planCode, "autoStock")
       ? reserveStockForOrder(order, data.recipe, data.ingredients, order.openedAt).map(
@@ -1164,14 +1316,16 @@ export function MiseApp({
       current.map((order) => (order.id === orderId ? { ...order, status } : order)),
     );
     log(options.logMessage ?? `Pedido ${order.code} mudou para ${statusLabel[status]}`);
-    void persistMutation({
+    const persistence = persistMutation({
       type: "update_order_status",
       orderId,
       status,
     });
 
     if (order.channel === "delivery" && options.whatsappLabel) {
-      void sendWhatsApp(orderId, status, options.whatsappLabel);
+      void persistence.then((saved) => {
+        if (saved) return sendWhatsApp(orderId, status);
+      });
     }
   }
 
@@ -1183,7 +1337,7 @@ export function MiseApp({
 
     const whatsappLabel =
       order.channel === "delivery" && status === "delivered"
-        ? "Saiu para entrega"
+        ? "Entregue"
         : order.channel === "delivery" && status === "preparing"
           ? "Em preparo"
           : undefined;
@@ -1210,6 +1364,16 @@ export function MiseApp({
   }
 
   function payOrder(orderId: string, method: PaymentMethod) {
+    if (cashMutationPendingRef.current) {
+      log("Aguarde a operacao do caixa terminar");
+      return;
+    }
+
+    if (cashSession.status !== "open") {
+      log("Abra o caixa antes de registrar um recebimento");
+      return;
+    }
+
     const order = orders.find((candidate) => candidate.id === orderId);
     if (!order) return;
 
@@ -1262,7 +1426,17 @@ export function MiseApp({
     }
   }
 
-  function finalizeOrder(orderId: string) {
+  function finalizeOrder(orderId: string, method: PaymentMethod) {
+    if (cashMutationPendingRef.current) {
+      log("Aguarde a operacao do caixa terminar");
+      return;
+    }
+
+    if (cashSession.status !== "open") {
+      log("Abra o caixa antes de finalizar um pedido");
+      return;
+    }
+
     const order = orders.find((candidate) => candidate.id === orderId);
     if (!order) return;
 
@@ -1271,7 +1445,7 @@ export function MiseApp({
       totals.remaining > 0
         ? {
             id: createId(),
-            method: "cash" as const,
+            method,
             amount: totals.remaining,
             receivedAt: timestamp(),
           }
@@ -1312,23 +1486,22 @@ export function MiseApp({
     }
   }
 
-  async function sendWhatsApp(
-    orderId: string,
-    statusOverride?: OrderStatus,
-    statusLabelOverride?: string,
-  ) {
+  async function sendWhatsApp(orderId: string, statusOverride?: OrderStatus) {
     const order = orders.find((candidate) => candidate.id === orderId);
     if (!order) return;
     const detail = data.deliveryDetails.find((candidate) => candidate.orderId === orderId);
-    const customer = data.customers.find((candidate) => candidate.id === order.customerId);
-    const recipient = detail?.phone ?? customer?.phone;
 
-    if (detail && !detail.whatsappOptIn) {
+    if (!detail) {
+      log(`Pedido ${order.code} sem consentimento de WhatsApp registrado`);
+      return;
+    }
+
+    if (!detail.whatsappOptIn) {
       log(`Cliente do pedido ${order.code} nao aceitou avisos por WhatsApp`);
       return;
     }
 
-    if (!recipient) {
+    if (!detail.phone) {
       log(`Pedido ${order.code} sem WhatsApp do cliente`);
       return;
     }
@@ -1346,12 +1519,8 @@ export function MiseApp({
       },
       body: JSON.stringify({
         unitId: order.unitId,
-        to: recipient.replace(/\D/g, ""),
-        templateName: "pedido_status_delivery",
-        parameters: {
-          codigo: order.code,
-          status: statusLabelOverride ?? statusLabel[statusOverride ?? order.status],
-        },
+        orderId: order.id,
+        event: statusOverride ?? order.status,
       }),
     });
     const result = (await response.json().catch(() => null)) as {
@@ -1546,7 +1715,7 @@ export function MiseApp({
         supplier: form.supplier.trim() || "Fornecedor manual",
         batchCode: form.batchCode.trim() || `MAN-${Date.now()}`,
         quantity: rawQuantity,
-        expiresAt: form.expiresAt || "2026-12-31",
+        expiresAt: form.expiresAt || dateFromToday(30),
         receivedAt: createdAt.slice(0, 10),
       };
 
@@ -1585,18 +1754,70 @@ export function MiseApp({
     void persistMutation({ type: "create_table", table });
   }
 
-  function closeCash() {
-    setCashSession((current) => ({
-      ...current,
-      status: "closed",
-      expectedAmount: closing.expectedDrawer,
-    }));
-    log(`Caixa fechado com gaveta esperada de ${formatCurrency(closing.expectedDrawer)}`);
-    void persistMutation({
-      type: "close_cash",
-      cashSessionId: cashSession.id,
-      expectedAmount: closing.expectedDrawer,
-    });
+  async function closeCash() {
+    if (cashMutationPendingRef.current) return;
+
+    cashMutationPendingRef.current = true;
+    setCashMutationPending(true);
+    setComposer(null);
+
+    try {
+      const saved = await persistMutation({
+        type: "close_cash",
+        cashSessionId: cashSession.id,
+        expectedAmount: closing.expectedDrawer,
+      });
+
+      if (!saved) return;
+
+      setCashSession((current) => ({
+        ...current,
+        status: "closed",
+        expectedAmount: closing.expectedDrawer,
+      }));
+      log(`Caixa fechado com gaveta esperada de ${formatCurrency(closing.expectedDrawer)}`);
+    } finally {
+      cashMutationPendingRef.current = false;
+      setCashMutationPending(false);
+    }
+  }
+
+  async function openCash(openingAmount: number) {
+    if (cashMutationPendingRef.current) return;
+
+    const amount = Math.max(0, Number(openingAmount) || 0);
+    const nextCashSession: CashSession = {
+      id: createId(),
+      unitId: data.unit.id,
+      openedBy: "",
+      openedAt: getCurrentIso(),
+      openingAmount: amount,
+      expectedAmount: amount,
+      status: "open",
+    };
+
+    cashMutationPendingRef.current = true;
+    setCashMutationPending(true);
+
+    try {
+      const saved = await persistMutation({
+        type: "open_cash",
+        cashSession: {
+          id: nextCashSession.id,
+          unitId: nextCashSession.unitId,
+          openingAmount: amount,
+        },
+      });
+
+      if (!saved) return;
+
+      setClockIso(nextCashSession.openedAt);
+      setCashSession(nextCashSession);
+      log(`Caixa aberto com fundo inicial de ${formatCurrency(amount)}`);
+    } finally {
+      cashMutationPendingRef.current = false;
+      setCashMutationPending(false);
+    }
   }
 
   function toggleDeliveryItemAvailability(itemId: string, available: boolean) {
@@ -1772,7 +1993,9 @@ export function MiseApp({
                 kitchenCounts={kitchenCounts}
                 activity={activity}
                 closing={closing}
+                cashMutationPending={cashMutationPending}
                 cashStatus={cashSession.status}
+                onOpenCash={openCash}
                 onCloseCash={closeCash}
               />
             )}
@@ -2108,7 +2331,9 @@ function OverviewView({
   kitchenCounts,
   activity,
   closing,
+  cashMutationPending,
   cashStatus,
+  onOpenCash,
   onCloseCash,
 }: {
   openOrders: number;
@@ -2119,9 +2344,13 @@ function OverviewView({
   kitchenCounts: { new: number; preparing: number; ready: number };
   activity: string[];
   closing: ReturnType<typeof closeCashSession>;
+  cashMutationPending: boolean;
   cashStatus: CashSession["status"];
-  onCloseCash: () => void;
+  onOpenCash: (openingAmount: number) => Promise<void>;
+  onCloseCash: () => Promise<void>;
 }) {
+  const [openingAmount, setOpeningAmount] = useState("0");
+
   return (
     <div className="space-y-5 pt-5">
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
@@ -2132,14 +2361,14 @@ function OverviewView({
           icon={ClipboardList}
         />
         <MetricCard
-          label="Venda projetada"
+          label="Venda projetada hoje"
           value={formatCurrency(projectedTotal)}
           helper={`${formatCurrency(paidTotal)} ja recebido no caixa.`}
           icon={CircleDollarSign}
           tone="success"
         />
         <MetricCard
-          label="CMV operacional"
+          label="CMV operacional hoje"
           value={formatPercent(cmv)}
           helper="Calculado por ficha tecnica e perdas registradas."
           icon={BarChart3}
@@ -2220,14 +2449,37 @@ function OverviewView({
               <Row label="Vendas recebidas" value={formatCurrency(closing.salesTotal)} />
               <Row label="Gaveta esperada" value={formatCurrency(closing.expectedDrawer)} />
             </div>
-            <Button
-              className="mt-5 w-full"
-              disabled={cashStatus === "closed"}
-              onClick={onCloseCash}
-            >
-              <WalletCards />
-              Fechar caixa
-            </Button>
+            {cashStatus === "open" ? (
+              <Button
+                className="mt-5 w-full"
+                disabled={cashMutationPending}
+                onClick={() => void onCloseCash()}
+              >
+                <WalletCards />
+                {cashMutationPending ? "Salvando..." : "Fechar caixa"}
+              </Button>
+            ) : (
+              <div className="mt-5 grid gap-3">
+                <label className="grid gap-1.5 text-sm">
+                  Fundo inicial
+                  <input
+                    className="h-10 rounded-md border border-border bg-background px-3 outline-none focus:border-primary"
+                    min="0"
+                    onChange={(event) => setOpeningAmount(event.target.value)}
+                    step="0.01"
+                    type="number"
+                    value={openingAmount}
+                  />
+                </label>
+                <Button
+                  disabled={cashMutationPending}
+                  onClick={() => void onOpenCash(Number(openingAmount))}
+                >
+                  <WalletCards />
+                  {cashMutationPending ? "Abrindo..." : "Abrir caixa"}
+                </Button>
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>
@@ -2707,6 +2959,51 @@ function TextField({
   );
 }
 
+const manualPaymentMethods = ["cash", "pix", "credit", "debit", "voucher"] as const;
+
+function OrderSettlementControl({
+  buttonLabel,
+  disabled = false,
+  onSettle,
+}: {
+  buttonLabel: string;
+  disabled?: boolean;
+  onSettle: (method: PaymentMethod) => void;
+}) {
+  const [method, setMethod] = useState<PaymentMethod>("cash");
+
+  return (
+    <div className="grid gap-2">
+      <label className="grid gap-1 text-xs text-muted-foreground">
+        Forma de pagamento
+        <select
+          aria-label={`Forma de pagamento - ${buttonLabel}`}
+          className="h-9 rounded-md border border-border bg-background px-2 text-sm text-foreground"
+          disabled={disabled}
+          value={method}
+          onChange={(event) => setMethod(event.target.value as PaymentMethod)}
+        >
+          {manualPaymentMethods.map((candidate) => (
+            <option key={candidate} value={candidate}>
+              {paymentLabel[candidate]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <Button
+        className="w-full"
+        disabled={disabled}
+        size="sm"
+        variant="secondary"
+        onClick={() => onSettle(method)}
+      >
+        <WalletCards />
+        {buttonLabel}
+      </Button>
+    </div>
+  );
+}
+
 function ServiceView({
   orders,
   data,
@@ -2720,7 +3017,7 @@ function ServiceView({
   onNewCounter: () => void;
   onAddItems: (order: Order) => void;
   onGenerateBill: (orderId: string) => void;
-  onFinalize: (orderId: string) => void;
+  onFinalize: (orderId: string, method: PaymentMethod) => void;
 }) {
   const counterOrders = orders.filter(
     (order) => order.channel === "counter" && !["paid", "cancelled"].includes(order.status),
@@ -2827,15 +3124,10 @@ function ServiceView({
                       <Printer />
                       Imprimir recibo
                     </Button>
-                    <Button
-                      className="w-full"
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => onFinalize(order.id)}
-                    >
-                      <WalletCards />
-                      Finalizar venda
-                    </Button>
+                    <OrderSettlementControl
+                      buttonLabel="Finalizar venda"
+                      onSettle={(method) => onFinalize(order.id, method)}
+                    />
                   </div>
                 </CardContent>
               </Card>
@@ -2904,15 +3196,10 @@ function ServiceView({
                       <Printer />
                       Imprimir conta
                     </Button>
-                    <Button
-                      className="w-full"
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => onFinalize(order.id)}
-                    >
-                      <WalletCards />
-                      Finalizar mesa
-                    </Button>
+                    <OrderSettlementControl
+                      buttonLabel="Finalizar mesa"
+                      onSettle={(method) => onFinalize(order.id, method)}
+                    />
                   </div>
                 </CardContent>
               </Card>
@@ -2946,7 +3233,7 @@ function TablesView({
   onOpenTable: (tableId: string) => void;
   onAddItems: (order: Order) => void;
   onGenerateBill: (orderId: string) => void;
-  onFinalize: (orderId: string) => void;
+  onFinalize: (orderId: string, method: PaymentMethod) => void;
 }) {
   const activeTableOrders = orders.filter(
     (order) => order.channel === "table" && !["paid", "cancelled"].includes(order.status),
@@ -3007,15 +3294,10 @@ function TablesView({
                       <Printer />
                       Imprimir conta
                     </Button>
-                    <Button
-                      className="w-full"
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => onFinalize(activeOrder.id)}
-                    >
-                      <WalletCards />
-                      Finalizar
-                    </Button>
+                    <OrderSettlementControl
+                      buttonLabel="Finalizar"
+                      onSettle={(method) => onFinalize(activeOrder.id, method)}
+                    />
                   </div>
                 ) : (
                   <Button
@@ -3250,7 +3532,11 @@ function DeliveryView({
                       className="w-full"
                       size="sm"
                       variant="secondary"
-                      disabled={order.status === "paid"}
+                      disabled={
+                        order.status === "delivered" ||
+                        order.status === "paid" ||
+                        order.status === "cancelled"
+                      }
                       onClick={() => onAdvance(order.id)}
                     >
                       <RefreshCw />
@@ -3266,16 +3552,24 @@ function DeliveryView({
                     <Printer />
                     Imprimir recibo
                   </Button>
-                  <Button
-                    className="w-full"
-                    size="sm"
-                    variant="outline"
-                    disabled={totals.remaining <= 0 || order.status === "pending_confirmation"}
-                    onClick={() => onPay(order.id, "pix")}
-                  >
-                    <CreditCard />
-                    Pagar Pix
-                  </Button>
+                  {detail ? (
+                    <Button
+                      className="w-full"
+                      size="sm"
+                      variant="outline"
+                      disabled={totals.remaining <= 0 || order.status !== "delivered"}
+                      onClick={() => onPay(order.id, detail.paymentMethod)}
+                    >
+                      <CreditCard />
+                      Registrar {paymentLabel[detail.paymentMethod]}
+                    </Button>
+                  ) : (
+                    <OrderSettlementControl
+                      buttonLabel="Registrar pagamento"
+                      disabled={totals.remaining <= 0 || order.status !== "delivered"}
+                      onSettle={(method) => onPay(order.id, method)}
+                    />
+                  )}
                   <Button
                     className="w-full"
                     size="sm"
@@ -3396,9 +3690,9 @@ function KitchenView({
     <div className="space-y-4 pt-5">
       <div className="grid gap-4 md:grid-cols-3">
         <MetricCard
-          label="Media dos pedidos"
+          label="Idade media da fila"
           value={formatDuration(averageMinutes)}
-          helper="Tempo medio dos pedidos em fila, preparo e pronto."
+          helper="Tempo decorrido dos pedidos que ainda estao na producao."
           icon={Timer}
           tone={averageMinutes > 30 ? "warning" : "neutral"}
         />
@@ -4009,9 +4303,9 @@ function StockView({
     quantity: "",
     direction: "in",
     reason: "compra",
-    supplier: "Atacadao AL",
+    supplier: "Distribuidora Central",
     batchCode: "",
-    expiresAt: "2026-12-31",
+    expiresAt: dateFromToday(30),
   });
 
   function openMovement(direction: StockAdjustmentForm["direction"]) {

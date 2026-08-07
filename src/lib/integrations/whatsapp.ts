@@ -1,9 +1,6 @@
 import { getServerEnv } from "@/lib/env/server";
-import type {
-  WhatsAppProvider,
-  WhatsAppResult,
-  WhatsAppTemplateInput,
-} from "./contracts";
+import type { WhatsAppProvider, WhatsAppResult, WhatsAppTemplateInput } from "./contracts";
+import { IntegrationUnavailableError as UnavailableIntegration } from "./contracts";
 
 export class MockWhatsAppProvider implements WhatsAppProvider {
   async sendTemplate(input: WhatsAppTemplateInput): Promise<WhatsAppResult> {
@@ -52,6 +49,7 @@ export class WhatsAppCloudProvider implements WhatsAppProvider {
               : [],
           },
         }),
+        signal: AbortSignal.timeout(10_000),
       },
     );
     const data = (await response.json().catch(() => ({}))) as {
@@ -60,7 +58,7 @@ export class WhatsAppCloudProvider implements WhatsAppProvider {
 
     return {
       provider: "whatsapp-cloud",
-      status: response.ok ? "sent" : "failed",
+      status: response.ok ? "queued" : "failed",
       messageId: data.messages?.[0]?.id,
     };
   }
@@ -69,12 +67,21 @@ export class WhatsAppCloudProvider implements WhatsAppProvider {
 export function getWhatsAppProvider(): WhatsAppProvider {
   const env = getServerEnv();
 
-  return env.whatsappAccessToken && env.whatsappPhoneNumberId
-    ? new WhatsAppCloudProvider(
-        env.whatsappAccessToken,
-        env.whatsappPhoneNumberId,
-        env.whatsappGraphBaseUrl,
-        env.whatsappGraphVersion,
-      )
-    : new MockWhatsAppProvider();
+  if (env.integrationsMode === "mock") {
+    if (process.env.NODE_ENV === "production") {
+      throw new UnavailableIntegration("Integracoes simuladas nao podem rodar em producao");
+    }
+
+    return new MockWhatsAppProvider();
+  }
+  if (env.whatsappAccessToken && env.whatsappPhoneNumberId) {
+    return new WhatsAppCloudProvider(
+      env.whatsappAccessToken,
+      env.whatsappPhoneNumberId,
+      env.whatsappGraphBaseUrl,
+      env.whatsappGraphVersion,
+    );
+  }
+
+  throw new UnavailableIntegration("Integracao WhatsApp nao configurada");
 }

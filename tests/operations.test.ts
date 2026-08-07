@@ -6,6 +6,7 @@ import {
   calculateRecipeCost,
   calculateStockPositions,
   closeCashSession,
+  nextOrderStatus,
   reserveStockForOrder,
 } from "../src/lib/operations";
 import type { Order } from "../src/lib/types";
@@ -92,7 +93,7 @@ test("flags low stock and near expiry lots", () => {
   const positions = calculateStockPositions(
     demoData.ingredients,
     demoData.lots,
-    new Date("2026-05-03T12:00:00-03:00"),
+    new Date(),
   );
   const cheese = positions.find((position) => position.ingredient.id === "ing-mussarela");
 
@@ -112,4 +113,8 @@ test("closes cash session by payment method", () => {
   assert.equal(closing.salesTotal, 26.5);
   assert.equal(closing.byMethod.pix, 26.5);
   assert.equal(closing.expectedDrawer, 150);
+});
+
+test("does not mark a delivered order as paid without a payment", () => {
+  assert.equal(nextOrderStatus("delivered"), "delivered");
 });

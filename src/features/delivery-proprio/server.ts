@@ -1,12 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { deliveryStore, getDeliveryCatalogItem } from "./catalog";
+import { getDeliveryCatalogItem } from "./catalog";
 
 export const seedUnitId = "00000000-0000-4000-8000-000000000101";
 
-export async function queryMust<T>(
-  label: string,
-  query: PromiseLike<{ data: T; error: unknown }>,
-) {
+export async function queryMust<T>(label: string, query: PromiseLike<{ data: T; error: unknown }>) {
   const { data, error } = await query;
 
   if (error) {
@@ -24,7 +21,15 @@ export async function queryMust<T>(
 }
 
 export async function resolveDeliveryUnit(client: SupabaseClient) {
-  const preferredUnitId = process.env.MISE_DELIVERY_UNIT_ID ?? seedUnitId;
+  const configuredUnitId = process.env.MISE_DELIVERY_UNIT_ID?.trim();
+
+  if (process.env.NODE_ENV === "production" && !configuredUnitId) {
+    throw new Error(
+      "Unidade de delivery nao configurada. Defina MISE_DELIVERY_UNIT_ID em producao.",
+    );
+  }
+
+  const preferredUnitId = configuredUnitId ?? seedUnitId;
   const unitById = await queryMust(
     "restaurant_units",
     client
@@ -34,56 +39,29 @@ export async function resolveDeliveryUnit(client: SupabaseClient) {
       .maybeSingle(),
   );
 
-  if (unitById) return unitById as { id: string; organization_id: string; name: string };
-
-  const organization = await queryMust(
-    "organizations",
-    client
-      .from("organizations")
-      .select("id")
-      .eq("name", deliveryStore.name)
-      .maybeSingle(),
-  );
-
-  if (organization && "id" in organization) {
-    const unit = await queryMust(
-      "restaurant_units",
-      client
-        .from("restaurant_units")
-        .select("id, organization_id, name")
-        .eq("organization_id", String(organization.id))
-        .limit(1)
-        .maybeSingle(),
+  if (!unitById) {
+    throw new Error(
+      "Unidade de delivery nao configurada. Defina MISE_DELIVERY_UNIT_ID com um vinculo valido.",
     );
-
-    if (unit) return unit as { id: string; organization_id: string; name: string };
   }
 
-  const fallback = await queryMust(
-    "restaurant_units",
-    client.from("restaurant_units").select("id, organization_id, name").limit(1).maybeSingle(),
-  );
-
-  if (!fallback) {
-    throw new Error("Unidade de delivery nao encontrada");
-  }
-
-  return fallback as { id: string; organization_id: string; name: string };
+  return unitById as { id: string; organization_id: string; name: string };
 }
 
-export async function getDeliveryAvailability(
-  client: SupabaseClient,
-  unitId: string,
-) {
-  const { data, error } = await client
-    .from("delivery_catalog_availability")
-    .select("item_id, available, updated_at")
-    .eq("unit_id", unitId);
-
-  if (error) return {};
+export async function getDeliveryAvailability(client: SupabaseClient, unitId: string) {
+  const data = await queryMust(
+    "delivery_catalog_availability",
+    client
+      .from("delivery_catalog_availability")
+      .select("item_id, available, updated_at")
+      .eq("unit_id", unitId),
+  );
 
   return Object.fromEntries(
-    (data ?? []).map((row) => [String(row.item_id), Boolean(row.available)]),
+    ((data ?? []) as Array<{ item_id: unknown; available: unknown }>).map((row) => [
+      String(row.item_id),
+      Boolean(row.available),
+    ]),
   ) as Record<string, boolean>;
 }
 
@@ -93,9 +71,7 @@ export async function assertDeliveryItemsAvailable(
   itemIds: string[],
 ) {
   const availability = await getDeliveryAvailability(client, unitId);
-  const unavailable = [...new Set(itemIds)].find(
-    (itemId) => availability[itemId] === false,
-  );
+  const unavailable = [...new Set(itemIds)].find((itemId) => availability[itemId] === false);
 
   if (!unavailable) return;
 

@@ -7,6 +7,7 @@ export type Permission =
   | "manage_delivery_orders"
   | "manage_kitchen"
   | "manage_catalog"
+  | "manage_tables"
   | "manage_stock"
   | "view_reports"
   | "manage_cash"
@@ -40,6 +41,7 @@ const allPermissions: Permission[] = [
   "manage_delivery_orders",
   "manage_kitchen",
   "manage_catalog",
+  "manage_tables",
   "manage_stock",
   "view_reports",
   "manage_cash",
@@ -78,10 +80,11 @@ const mutationPermissions: Record<string, readonly Permission[]> = {
   pay_order: ["manage_cash"],
   update_whatsapp_status: ["manage_delivery_orders"],
   update_delivery_item_availability: ["manage_delivery_orders"],
+  open_cash: ["manage_cash"],
   close_cash: ["manage_cash"],
   create_product: ["manage_catalog"],
   create_recipe_item: ["manage_catalog", "manage_stock"],
-  create_table: ["manage_catalog"],
+  create_table: ["manage_tables"],
   stock_adjustment: ["manage_stock"],
   update_unit_settings: ["manage_unit"],
   create_ingredient: ["manage_catalog", "manage_stock"],
@@ -126,15 +129,44 @@ export function assignableRoles(actorRole: Role) {
 export function scopeDataForRole(data: MiseData, role: Role): MiseData {
   if (role === "owner" || role === "manager") return data;
 
+  const hiddenCashSession = {
+    ...data.cashSession,
+    openedBy: "",
+    openingAmount: 0,
+    expectedAmount: 0,
+    status: "closed" as const,
+  };
+
   const hidden = {
     users: [],
     whatsappTemplates: [],
   };
 
   if (role === "cashier") {
+    const inPersonOrders = data.orders.filter(
+      (order) => order.channel === "counter" || order.channel === "table",
+    );
+    const deliveryCashSummaries = data.orders
+      .filter((order) => order.channel === "delivery")
+      .map((order) => ({
+        ...order,
+        customerId: undefined,
+        items: [],
+        deliveryFee: 0,
+        discount: 0,
+        payments: order.payments.filter((payment) => payment.method === "cash"),
+      }))
+      .filter((order) => order.payments.length > 0);
+    const orders = [...inPersonOrders, ...deliveryCashSummaries];
+    const customerIds = new Set(
+      orders.map((order) => order.customerId).filter((id): id is string => Boolean(id)),
+    );
+
     return {
       ...data,
       ...hidden,
+      orders,
+      customers: data.customers.filter((customer) => customerIds.has(customer.id)),
       ingredients: [],
       lots: [],
       recipe: [],
@@ -145,9 +177,20 @@ export function scopeDataForRole(data: MiseData, role: Role): MiseData {
   }
 
   if (role === "kitchen") {
+    const kitchenStatuses = new Set(["new", "preparing", "ready"]);
+
     return {
       ...data,
       ...hidden,
+      orders: data.orders
+        .filter((order) => kitchenStatuses.has(order.status))
+        .map((order) => ({
+          ...order,
+          customerId: undefined,
+          deliveryFee: 0,
+          discount: 0,
+          payments: [],
+        })),
       customers: [],
       ingredients: [],
       lots: [],
@@ -155,6 +198,7 @@ export function scopeDataForRole(data: MiseData, role: Role): MiseData {
       movements: [],
       deliveryDetails: [],
       deliveryAvailability: [],
+      cashSession: hiddenCashSession,
     };
   }
 
@@ -165,5 +209,6 @@ export function scopeDataForRole(data: MiseData, role: Role): MiseData {
     orders: [],
     deliveryDetails: [],
     deliveryAvailability: [],
+    cashSession: hiddenCashSession,
   };
 }

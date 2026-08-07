@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   quality:
-    name: Lint, typecheck and build
+    name: Lint, tests, typecheck and build
     runs-on: ubuntu-latest
 
     steps:
@@ -39,6 +39,9 @@ jobs:
 
       - name: Lint
         run: npm run lint
+
+      - name: Unit and authorization tests
+        run: npm test
 
       - name: Typecheck
         run: npm run typecheck

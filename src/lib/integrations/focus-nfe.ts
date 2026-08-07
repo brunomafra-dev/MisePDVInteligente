@@ -1,19 +1,13 @@
 import { getServerEnv } from "@/lib/env/server";
-import type {
-  FiscalProvider,
-  FiscalResult,
-  IssueNfceInput,
-} from "./contracts";
+import type { FiscalProvider, FiscalResult, IssueNfceInput } from "./contracts";
+import { IntegrationUnavailableError as UnavailableIntegration } from "./contracts";
 
 export class MockFiscalProvider implements FiscalProvider {
   async issueNfce(input: IssueNfceInput): Promise<FiscalResult> {
     return {
       provider: "mock",
-      status: "authorized",
+      status: "queued",
       reference: input.reference,
-      accessKey: `MOCK-${input.reference}`,
-      pdfUrl: `/api/fiscal/nfce/mock/${input.reference}.pdf`,
-      xmlUrl: `/api/fiscal/nfce/mock/${input.reference}.xml`,
     };
   }
 }
@@ -55,6 +49,7 @@ export class FocusNfeProvider implements FiscalProvider {
           "Content-Type": "application/json",
         },
         body: JSON.stringify(body),
+        signal: AbortSignal.timeout(15_000),
       },
     );
     const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
@@ -65,9 +60,7 @@ export class FocusNfeProvider implements FiscalProvider {
         status: "rejected",
         reference: input.reference,
         rejectionReason:
-          typeof data.mensagem === "string"
-            ? data.mensagem
-            : `Focus NFe HTTP ${response.status}`,
+          typeof data.mensagem === "string" ? data.mensagem : `Focus NFe HTTP ${response.status}`,
       };
     }
 
@@ -77,7 +70,8 @@ export class FocusNfeProvider implements FiscalProvider {
       reference: input.reference,
       accessKey: String(data.chave_nfe ?? ""),
       pdfUrl: typeof data.caminho_danfe === "string" ? data.caminho_danfe : undefined,
-      xmlUrl: typeof data.caminho_xml_nota_fiscal === "string" ? data.caminho_xml_nota_fiscal : undefined,
+      xmlUrl:
+        typeof data.caminho_xml_nota_fiscal === "string" ? data.caminho_xml_nota_fiscal : undefined,
     };
   }
 }
@@ -85,7 +79,18 @@ export class FocusNfeProvider implements FiscalProvider {
 export function getFiscalProvider(): FiscalProvider {
   const env = getServerEnv();
 
-  return env.focusNfeToken
-    ? new FocusNfeProvider(env.focusNfeToken, env.focusNfeBaseUrl)
-    : new MockFiscalProvider();
+  if (env.integrationsMode === "mock") {
+    if (process.env.NODE_ENV === "production") {
+      throw new UnavailableIntegration("Integracoes simuladas nao podem rodar em producao");
+    }
+
+    return new MockFiscalProvider();
+  }
+  if (env.focusNfeToken) {
+    throw new UnavailableIntegration(
+      "NFC-e real bloqueada ate concluir o cadastro tributario por produto",
+    );
+  }
+
+  throw new UnavailableIntegration("Integracao Focus NFe nao configurada");
 }

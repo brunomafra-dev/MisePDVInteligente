@@ -304,7 +304,7 @@ async function verifyMobile(browser) {
     .getByRole("button", { name: /^Finalizar mesa$/ })
     .first()
     .click();
-  await page.waitForTimeout(1200);
+  await page.waitForTimeout(4000);
   await page.reload({ waitUntil: "networkidle" });
   await page
     .getByRole("button", { name: /^Atendimento$/ })
@@ -412,22 +412,23 @@ async function verifyPublicDelivery(browser) {
   });
   page.on("pageerror", (error) => errors.push(error.message));
 
-  await page.goto(`${baseUrl}/delivery/casa-aurora`, { waitUntil: "networkidle" });
+  await page.goto(`${baseUrl}/delivery/bistro-alameda`, { waitUntil: "networkidle" });
   const loginLink = page.getByRole("link", { name: /Entrar na minha conta/i });
   let loginRoutes = false;
   let loginToCadastroRoutes = false;
 
   if ((await loginLink.count()) > 0) {
     await loginLink.first().click();
-    await page.waitForURL(/\/delivery\/casa-aurora\/login$/);
+    await page.waitForURL(/\/delivery\/bistro-alameda\/login$/);
     const loginText = await page.locator("body").innerText();
     loginRoutes =
-      loginText.includes("Entrar na minha conta") &&
+      loginText.includes("Usar dados salvos") &&
+      loginText.includes("nao cria uma conta online") &&
       loginText.includes("Nao tem cadastro ainda? Cadastre-se aqui");
     await page.getByRole("link", { name: /Cadastre-se aqui/i }).click();
-    await page.waitForURL(/\/delivery\/casa-aurora\/cadastro$/);
+    await page.waitForURL(/\/delivery\/bistro-alameda\/cadastro$/);
     loginToCadastroRoutes = (await page.locator("body").innerText()).includes("Fazer cadastro");
-    await page.goto(`${baseUrl}/delivery/casa-aurora`, { waitUntil: "networkidle" });
+    await page.goto(`${baseUrl}/delivery/bistro-alameda`, { waitUntil: "networkidle" });
   }
 
   const cadastroLink = page.getByRole("link", { name: /Fazer cadastro/i });
@@ -435,9 +436,9 @@ async function verifyPublicDelivery(browser) {
 
   if ((await cadastroLink.count()) > 0) {
     await cadastroLink.first().click();
-    await page.waitForURL(/\/delivery\/casa-aurora\/cadastro$/);
+    await page.waitForURL(/\/delivery\/bistro-alameda\/cadastro$/);
     cadastroRoutes = (await page.locator("body").innerText()).includes("Fazer cadastro");
-    await page.goto(`${baseUrl}/delivery/casa-aurora`, { waitUntil: "networkidle" });
+    await page.goto(`${baseUrl}/delivery/bistro-alameda`, { waitUntil: "networkidle" });
   }
 
   const guestButton = page.getByRole("button", { name: /Pedir sem cadastro/i });
@@ -446,9 +447,9 @@ async function verifyPublicDelivery(browser) {
     await guestButton.first().click();
   }
 
-  await page.getByRole("button", { name: /^Salgados$/ }).click();
+  await page.getByRole("button", { name: /^Pratos$/ }).click();
   await page
-    .getByRole("button", { name: /Coxinha de frango R\$/ })
+    .getByRole("button", { name: /Frango grelhado R\$/ })
     .first()
     .click();
   await page.getByRole("button", { name: /Ver sacola/i }).click();

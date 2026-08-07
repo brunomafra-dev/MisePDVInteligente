@@ -30,11 +30,16 @@ export interface PizzaBuilderState {
   toppingIds: string[];
 }
 
+export interface PizzaConfiguration extends PizzaBuilderState {
+  type: "pizza";
+}
+
 export interface BuiltPizza {
   productId: string;
   name: string;
   unitPrice: number;
   notes: string;
+  configuration: PizzaConfiguration;
 }
 
 export const pizzaSizes: PizzaSize[] = [
@@ -58,158 +63,38 @@ export const pizzaFlavors: PizzaFlavor[] = [
   {
     id: "mussarela",
     name: "Mussarela",
-    ingredients: "Molho de tomate, queijo mussarela, azeitonas e oregano",
-    prices: { brotinho: 20, grande: 45 },
-  },
-  {
-    id: "dois-queijos",
-    name: "Dois queijos",
-    ingredients: "Molho de tomate, mussarela, catupiry e oregano",
-    prices: { brotinho: 20, grande: 45 },
-  },
-  {
-    id: "marguerita",
-    name: "Margheritta",
-    ingredients: "Molho de tomate, mussarela, tomate, manjericao e oregano",
-    prices: { brotinho: 20, grande: 45 },
-  },
-  {
-    id: "mista",
-    name: "Mista",
-    ingredients: "Molho de tomate, mussarela, presunto, tomate e oregano",
-    prices: { brotinho: 20, grande: 45 },
-  },
-  {
-    id: "milho-verde",
-    name: "Milho verde",
-    ingredients: "Mussarela, molho de tomate, milho verde, tomate e oregano",
-    prices: { brotinho: 20, grande: 45 },
+    ingredients: "Molho artesanal, mussarela, tomate e orégano",
+    prices: { brotinho: 32, grande: 58 },
   },
   {
     id: "calabresa",
     name: "Calabresa",
-    ingredients: "Molho de tomate, mussarela, calabresa, cebola, azeitona e oregano",
-    prices: { brotinho: 20, grande: 45 },
+    ingredients: "Molho artesanal, mussarela, calabresa e cebola roxa",
+    prices: { brotinho: 34, grande: 62 },
   },
   {
-    id: "portuguesa",
-    name: "Portuguesa",
-    ingredients: "Molho de tomate, mussarela, cebola, milho verde, azeitona, ovos, presunto, pimentao e oregano",
-    prices: { brotinho: 20, grande: 45 },
-  },
-  {
-    id: "cartola",
-    name: "Cartola",
-    ingredients: "Mussarela, banana, acucar e canela em po",
-    prices: { brotinho: 20, grande: 45 },
-  },
-  {
-    id: "banana-doce-leite",
-    name: "Banana com doce de leite",
-    ingredients: "Mussarela, banana e doce de leite",
-    prices: { brotinho: 20, grande: 45 },
-  },
-  {
-    id: "chocolate-morango",
-    name: "Chocolate com morango",
-    ingredients: "Mussarela, chocolate Nestle e morango fatiado",
-    prices: { brotinho: 20, grande: 45 },
-  },
-  {
-    id: "chocolate-banana",
-    name: "Chocolate com banana",
-    ingredients: "Mussarela, chocolate Nestle e banana fatiada",
-    prices: { brotinho: 20, grande: 45 },
-  },
-  {
-    id: "brigadeiro",
-    name: "Brigadeiro",
-    ingredients: "Mussarela, chocolate Nestle e granulado",
-    prices: { brotinho: 20, grande: 45 },
-  },
-  {
-    id: "romeu-julieta",
-    name: "Romeu e Julieta",
-    ingredients: "Mussarela, goiabada e catupiry",
-    prices: { brotinho: 20, grande: 45 },
-  },
-  {
-    id: "banana-nevada",
-    name: "Banana nevada",
-    ingredients: "Mussarela, banana, acucar, canela em po e chocolate branco",
-    prices: { brotinho: 20, grande: 45 },
-  },
-  {
-    id: "frango-catupiry",
-    name: "Frango com catupiry",
-    ingredients: "Molho de tomate, mussarela, frango desfiado, catupiry e oregano",
-    prices: { brotinho: 25, grande: 50 },
-  },
-  {
-    id: "frango-caipira",
-    name: "Frango caipira",
-    ingredients: "Molho de tomate, mussarela, frango desfiado, bacon, milho verde e oregano",
-    prices: { brotinho: 25, grande: 50 },
-  },
-  {
-    id: "baiana",
-    name: "Baiana",
-    ingredients: "Molho de tomate, mussarela, calabresa, pimenta calabresa, cebola e oregano",
-    prices: { brotinho: 25, grande: 50 },
+    id: "frango-requeijao",
+    name: "Frango com requeijão",
+    ingredients: "Frango desfiado, mussarela, requeijão cremoso e orégano",
+    prices: { brotinho: 36, grande: 66 },
   },
   {
     id: "quatro-queijos",
     name: "Quatro queijos",
-    ingredients: "Molho de tomate, mussarela, provolone, parmesao, catupiry e oregano",
-    prices: { brotinho: 25, grande: 50 },
+    ingredients: "Mussarela, provolone, parmesão e requeijão cremoso",
+    prices: { brotinho: 38, grande: 68 },
   },
   {
-    id: "lombo-catupiry",
-    name: "Lombo catupiry",
-    ingredients: "Molho de tomate, mussarela, lombo defumado, catupiry e oregano",
-    prices: { brotinho: 25, grande: 50 },
+    id: "cogumelos",
+    name: "Cogumelos e rúcula",
+    ingredients: "Mussarela, cogumelos salteados, rúcula e azeite",
+    prices: { brotinho: 38, grande: 70 },
   },
   {
-    id: "catupirela",
-    name: "Catupirela",
-    ingredients: "Molho de tomate, mussarela, calabresa, catupiry, cebola e oregano",
-    prices: { brotinho: 25, grande: 50 },
-  },
-  {
-    id: "atum",
-    name: "Atum",
-    ingredients: "Molho de tomate, mussarela, atum ralado, cebola e oregano",
-    prices: { brotinho: 25, grande: 50 },
-  },
-  {
-    id: "dos-nunes",
-    name: "Dos Nunes",
-    ingredients: "Molho de tomate, mussarela, file de alcatra em cubos, catupiry e oregano",
-    prices: { brotinho: 25, grande: 52 },
-  },
-  {
-    id: "file-barbecue",
-    name: "File barbecue",
-    ingredients: "Molho de tomate, mussarela, file de alcatra em cubos, tomate, catupiry, barbecue e oregano",
-    prices: { brotinho: 25, grande: 52 },
-  },
-  {
-    id: "carne-sol",
-    name: "Carne de sol",
-    ingredients: "Molho de tomate, mussarela, carne de sol, tomate, cebola e oregano",
-    prices: { brotinho: 25, grande: 52 },
-  },
-  {
-    id: "frango-catupiry-bacon",
-    name: "Frango com catupiry e bacon",
-    ingredients: "Molho de tomate, mussarela, frango desfiado, bacon em cubos e catupiry",
-    prices: { brotinho: 25, grande: 52 },
-  },
-  {
-    id: "sertaneja",
-    name: "Sertaneja",
-    ingredients: "Molho de tomate, mussarela, carne de sol desfiada, cebola, queijo coalho e oregano",
-    prices: { brotinho: 25, grande: 52 },
+    id: "chocolate",
+    name: "Chocolate com morango",
+    ingredients: "Chocolate ao leite, morangos e leite em pó",
+    prices: { brotinho: 35, grande: 64 },
   },
 ];
 
@@ -251,37 +136,28 @@ export function calculatePizzaPrice(builder: PizzaBuilderState) {
   return flavorPrice + toppingsPrice;
 }
 
-export function resolvePizzaBaseProduct(
-  products: Product[],
-  sizeId: PizzaSizeId,
-) {
-  const size = getPizzaSize(sizeId);
-
-  return (
-    products.find((product) => product.name === size.baseProductName) ??
-    products.find(
-      (product) =>
-        product.category === "Pizzas" &&
-        product.name.toLowerCase().includes(size.label.toLowerCase()),
-    ) ??
-    products.find((product) => product.category === "Pizzas")
-  );
-}
-
-export function buildPizzaItem(
-  builder: PizzaBuilderState,
-  products: Product[],
-): BuiltPizza | null {
-  const size = getPizzaSize(builder.sizeId);
-  const baseProduct = resolvePizzaBaseProduct(products, builder.sizeId);
-  const flavors = builder.flavorIds
+export function buildPizzaDetails(builder: PizzaBuilderState) {
+  const size = pizzaSizes.find((candidate) => candidate.id === builder.sizeId);
+  const flavorIds = [...new Set(builder.flavorIds)];
+  const toppingIds = [...new Set(builder.toppingIds)];
+  const flavors = flavorIds
     .map((flavorId) => getPizzaFlavor(flavorId))
     .filter((flavor): flavor is PizzaFlavor => Boolean(flavor));
-  const toppings = builder.toppingIds
+  const toppings = toppingIds
     .map((toppingId) => getPizzaTopping(toppingId))
     .filter((topping): topping is PizzaTopping => Boolean(topping));
 
-  if (!baseProduct || flavors.length === 0) return null;
+  if (
+    !size ||
+    flavorIds.length !== builder.flavorIds.length ||
+    toppingIds.length !== builder.toppingIds.length ||
+    flavors.length < 1 ||
+    flavors.length > 2 ||
+    flavors.length !== flavorIds.length ||
+    toppings.length !== toppingIds.length
+  ) {
+    return null;
+  }
 
   const flavorLabel =
     flavors.length === 1
@@ -289,11 +165,46 @@ export function buildPizzaItem(
       : `1/2 ${flavors[0].name} + 1/2 ${flavors[1].name}`;
   const toppingLabel =
     toppings.length > 0 ? toppings.map((topping) => topping.name).join(", ") : "Sem adicionais";
+  const normalizedBuilder = {
+    sizeId: size.id,
+    flavorIds,
+    toppingIds,
+  } satisfies PizzaBuilderState;
+
+  return {
+    baseProductName: size.baseProductName,
+    name: `${size.label} ${size.diameter} ${flavorLabel}`,
+    unitPrice: calculatePizzaPrice(normalizedBuilder),
+    notes: `${size.slices} fatias. ${toppingLabel}.`,
+    configuration: {
+      type: "pizza",
+      ...normalizedBuilder,
+    } satisfies PizzaConfiguration,
+  };
+}
+
+export function resolvePizzaBaseProduct(products: Product[], sizeId: PizzaSizeId) {
+  const size = getPizzaSize(sizeId);
+
+  return products.find((product) => product.name === size.baseProductName);
+}
+
+export function buildPizzaItem(
+  builder: PizzaBuilderState,
+  products: Product[],
+): BuiltPizza | null {
+  const details = buildPizzaDetails(builder);
+  const baseProduct = details
+    ? resolvePizzaBaseProduct(products, details.configuration.sizeId)
+    : undefined;
+
+  if (!details || !baseProduct) return null;
 
   return {
     productId: baseProduct.id,
-    name: `${size.label} ${size.diameter} ${flavorLabel}`,
-    unitPrice: calculatePizzaPrice(builder),
-    notes: `${size.slices} fatias. ${toppingLabel}.`,
+    name: details.name,
+    unitPrice: details.unitPrice,
+    notes: details.notes,
+    configuration: details.configuration,
   };
 }

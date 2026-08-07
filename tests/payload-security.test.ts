@@ -71,14 +71,14 @@ test("rejects commercial plan changes from unit settings payloads", () => {
     type: "update_unit_settings",
     organization: {
       id: "00000000-0000-4000-8000-000000000001",
-      name: "Casa Aurora",
+      name: "Bistrô Alameda",
       planCode: "operation",
       planPrice: 89.9,
     },
     unit: {
       id: "00000000-0000-4000-8000-000000000101",
       organizationId: "00000000-0000-4000-8000-000000000001",
-      name: "Casa Aurora Centro",
+      name: "Bistrô Alameda Centro",
       city: "Cidade demonstrativa",
       neighborhood: "Centro",
       fiscalEnabled: true,
@@ -86,4 +86,47 @@ test("rejects commercial plan changes from unit settings payloads", () => {
   });
 
   assert.equal(parsed.success, false);
+});
+
+test("rejects non-numeric or oversized internal order codes", () => {
+  const mutation = {
+    type: "create_order",
+    order: {
+      id: "00000000-0000-4000-8000-000000000901",
+      unitId: "00000000-0000-4000-8000-000000000101",
+      code: "NaN",
+      channel: "counter",
+      status: "new",
+      openedAt: new Date().toISOString(),
+      items: [
+        {
+          id: "00000000-0000-4000-8000-000000000902",
+          productId: "00000000-0000-4000-8000-000000000301",
+          quantity: 1,
+        },
+      ],
+      deliveryFee: 0,
+      discount: 0,
+      payments: [],
+      fiscalStatus: "disabled",
+      whatsappStatus: "not_sent",
+    },
+    movements: [],
+  };
+
+  assert.equal(miseMutationSchema.safeParse(mutation).success, false);
+  assert.equal(
+    miseMutationSchema.safeParse({
+      ...mutation,
+      order: { ...mutation.order, code: "1234567890123456789" },
+    }).success,
+    false,
+  );
+  assert.equal(
+    miseMutationSchema.safeParse({
+      ...mutation,
+      order: { ...mutation.order, code: "102" },
+    }).success,
+    true,
+  );
 });

@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
 
 export default function DeliveryIndexPage() {
-  redirect("/delivery/casa-aurora");
+  redirect("/delivery/bistro-alameda");
 }

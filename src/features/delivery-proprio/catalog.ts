@@ -1,12 +1,9 @@
 export type DeliveryCategoryId =
-  | "pizzas"
+  | "dishes"
   | "sandwiches"
-  | "pastels"
-  | "snacks"
-  | "tapioca"
+  | "pizzas"
   | "portions"
   | "drinks"
-  | "juices"
   | "sweets";
 
 export type DeliveryItemKind = "standard" | "pizza";
@@ -35,7 +32,7 @@ export type PizzaDeliveryFlavor = {
   id: string;
   name: string;
   description: string;
-  group: "tradicional" | "doce" | "especial" | "premium";
+  group: "tradicional" | "especial" | "vegetariana" | "doce";
   prices: Record<PizzaDeliverySizeId, number>;
 };
 
@@ -48,14 +45,14 @@ export type DeliveryZone = {
 };
 
 export const deliveryStore = {
-  slug: "casa-aurora",
-  name: "Casa Aurora",
-  brandLine: "Cozinha brasileira, lanches e pizzas",
-  logoUrl: "/logos/casa-aurora.svg",
-  phoneDisplay: "Atendimento digital",
+  slug: "bistro-alameda",
+  name: "Bistrô Alameda",
+  brandLine: "Cozinha contemporânea para todos os momentos",
+  logoUrl: "/logos/bistro-alameda.svg",
+  phoneDisplay: "Pedidos pelo site",
   whatsapp: "",
-  instagram: "@casaaurora.demo",
-  address: "Unidade demonstrativa - Centro",
+  instagram: "@bistroalameda.demo",
+  address: "Unidade demonstrativa · Centro",
   minOrder: 15,
   defaultEtaMin: 35,
   defaultEtaMax: 55,
@@ -66,8 +63,8 @@ export const deliveryZones: DeliveryZone[] = [
   { id: "bela-vista", label: "Bela Vista", fee: 6, etaMin: 30, etaMax: 45 },
   { id: "vila-nova", label: "Vila Nova", fee: 7, etaMin: 35, etaMax: 50 },
   { id: "jardins", label: "Jardins", fee: 8, etaMin: 40, etaMax: 55 },
-  { id: "estacao", label: "Estacao", fee: 8, etaMin: 40, etaMax: 60 },
-  { id: "universitario", label: "Universitario", fee: 9, etaMin: 45, etaMax: 65 },
+  { id: "estacao", label: "Estação", fee: 8, etaMin: 40, etaMax: 60 },
+  { id: "universitario", label: "Universitário", fee: 9, etaMin: 45, etaMax: 65 },
 ];
 
 export const pizzaDeliverySizes: Record<
@@ -78,13 +75,13 @@ export const pizzaDeliverySizes: Record<
     id: "brotinho",
     label: "Brotinho",
     slices: "Individual",
-    fromPrice: 20,
+    fromPrice: 32,
   },
   grande: {
     id: "grande",
     label: "Grande",
     slices: "8 fatias",
-    fromPrice: 45,
+    fromPrice: 58,
   },
 };
 
@@ -92,187 +89,44 @@ export const pizzaDeliveryFlavors: PizzaDeliveryFlavor[] = [
   {
     id: "mussarela",
     name: "Mussarela",
-    description: "Molho de tomate, queijo mussarela, azeitonas e oregano.",
+    description: "Molho artesanal, mussarela, tomate e orégano.",
     group: "tradicional",
-    prices: { brotinho: 20, grande: 45 },
-  },
-  {
-    id: "dois-queijos",
-    name: "Dois queijos",
-    description: "Molho de tomate, mussarela, catupiry e oregano.",
-    group: "tradicional",
-    prices: { brotinho: 20, grande: 45 },
-  },
-  {
-    id: "margheritta",
-    name: "Margheritta",
-    description: "Molho de tomate, mussarela, tomate, manjericao e oregano.",
-    group: "tradicional",
-    prices: { brotinho: 20, grande: 45 },
-  },
-  {
-    id: "mista",
-    name: "Mista",
-    description: "Molho de tomate, mussarela, presunto, tomate e oregano.",
-    group: "tradicional",
-    prices: { brotinho: 20, grande: 45 },
-  },
-  {
-    id: "milho-verde",
-    name: "Milho verde",
-    description: "Mussarela, molho de tomate, milho verde, tomate e oregano.",
-    group: "tradicional",
-    prices: { brotinho: 20, grande: 45 },
+    prices: { brotinho: 32, grande: 58 },
   },
   {
     id: "calabresa",
     name: "Calabresa",
-    description: "Molho de tomate, mussarela, calabresa, cebola, azeitona e oregano.",
+    description: "Molho artesanal, mussarela, calabresa e cebola roxa.",
     group: "tradicional",
-    prices: { brotinho: 20, grande: 45 },
+    prices: { brotinho: 34, grande: 62 },
   },
   {
-    id: "portuguesa",
-    name: "Portuguesa",
-    description:
-      "Molho de tomate, mussarela, cebola, milho verde, azeitona, ovos, presunto, pimentao e oregano.",
-    group: "tradicional",
-    prices: { brotinho: 20, grande: 45 },
-  },
-  {
-    id: "cartola",
-    name: "Cartola",
-    description: "Mussarela, banana, acucar e canela em po.",
-    group: "doce",
-    prices: { brotinho: 20, grande: 45 },
-  },
-  {
-    id: "banana-doce-leite",
-    name: "Banana com doce de leite",
-    description: "Mussarela, banana e doce de leite.",
-    group: "doce",
-    prices: { brotinho: 20, grande: 45 },
-  },
-  {
-    id: "chocolate-morango",
-    name: "Chocolate com morango",
-    description: "Mussarela, chocolate Nestle e morango fatiado.",
-    group: "doce",
-    prices: { brotinho: 20, grande: 45 },
-  },
-  {
-    id: "chocolate-banana",
-    name: "Chocolate com banana",
-    description: "Mussarela, chocolate Nestle e banana fatiada.",
-    group: "doce",
-    prices: { brotinho: 20, grande: 45 },
-  },
-  {
-    id: "brigadeiro",
-    name: "Brigadeiro",
-    description: "Mussarela, chocolate Nestle e granulado.",
-    group: "doce",
-    prices: { brotinho: 20, grande: 45 },
-  },
-  {
-    id: "romeu-julieta",
-    name: "Romeu e Julieta",
-    description: "Mussarela, goiabada e catupiry.",
-    group: "doce",
-    prices: { brotinho: 20, grande: 45 },
-  },
-  {
-    id: "banana-nevada",
-    name: "Banana nevada",
-    description: "Mussarela, banana, acucar, canela em po e chocolate branco.",
-    group: "doce",
-    prices: { brotinho: 20, grande: 45 },
-  },
-  {
-    id: "frango-catupiry",
-    name: "Frango com catupiry",
-    description: "Molho de tomate, mussarela, frango desfiado, catupiry e oregano.",
+    id: "frango-requeijao",
+    name: "Frango com requeijão",
+    description: "Frango desfiado, mussarela, requeijão cremoso e orégano.",
     group: "especial",
-    prices: { brotinho: 25, grande: 50 },
-  },
-  {
-    id: "frango-caipira",
-    name: "Frango caipira",
-    description: "Molho de tomate, mussarela, frango desfiado, bacon, milho verde e oregano.",
-    group: "especial",
-    prices: { brotinho: 25, grande: 50 },
-  },
-  {
-    id: "baiana",
-    name: "Baiana",
-    description: "Molho de tomate, mussarela, calabresa, pimenta calabresa, cebola e oregano.",
-    group: "especial",
-    prices: { brotinho: 25, grande: 50 },
+    prices: { brotinho: 36, grande: 66 },
   },
   {
     id: "quatro-queijos",
-    name: "4 queijos",
-    description: "Molho de tomate, mussarela, provolone, parmesao, catupiry e oregano.",
+    name: "Quatro queijos",
+    description: "Mussarela, provolone, parmesão e requeijão cremoso.",
     group: "especial",
-    prices: { brotinho: 25, grande: 50 },
+    prices: { brotinho: 38, grande: 68 },
   },
   {
-    id: "lombo-catupiry",
-    name: "Lombo catupiry",
-    description: "Molho de tomate, mussarela, lombo defumado, catupiry e oregano.",
-    group: "especial",
-    prices: { brotinho: 25, grande: 50 },
+    id: "cogumelos",
+    name: "Cogumelos e rúcula",
+    description: "Mussarela, cogumelos salteados, rúcula e azeite.",
+    group: "vegetariana",
+    prices: { brotinho: 38, grande: 70 },
   },
   {
-    id: "catupirela",
-    name: "Catupirela",
-    description: "Molho de tomate, mussarela, calabresa, catupiry, cebola e oregano.",
-    group: "especial",
-    prices: { brotinho: 25, grande: 50 },
-  },
-  {
-    id: "atum",
-    name: "Atum",
-    description: "Molho de tomate, mussarela, atum ralado e cebola e oregano.",
-    group: "especial",
-    prices: { brotinho: 25, grande: 50 },
-  },
-  {
-    id: "dos-nunes",
-    name: "Dos Nunes",
-    description: "Molho de tomate, mussarela, file de alcatra em cubos, catupiry e oregano.",
-    group: "premium",
-    prices: { brotinho: 25, grande: 52 },
-  },
-  {
-    id: "file-barbecue",
-    name: "File barbecue",
-    description:
-      "Molho de tomate, mussarela, file de alcatra em cubos, tomate, catupiry, barbecue e oregano.",
-    group: "premium",
-    prices: { brotinho: 25, grande: 52 },
-  },
-  {
-    id: "carne-de-sol",
-    name: "Carne de sol",
-    description: "Molho de tomate, mussarela, carne de sol, tomate, cebola e oregano.",
-    group: "premium",
-    prices: { brotinho: 25, grande: 52 },
-  },
-  {
-    id: "frango-catupiry-bacon",
-    name: "Frango com catupiry e bacon",
-    description: "Molho de tomate, mussarela, frango desfiado, bacon em cubos e catupiry.",
-    group: "premium",
-    prices: { brotinho: 25, grande: 52 },
-  },
-  {
-    id: "sertaneja",
-    name: "Sertaneja",
-    description:
-      "Molho de tomate, mussarela, carne de sol desfiada, cebola e fatias de queijo coalho.",
-    group: "premium",
-    prices: { brotinho: 25, grande: 52 },
+    id: "chocolate",
+    name: "Chocolate com morango",
+    description: "Chocolate ao leite, morangos e finalização de leite em pó.",
+    group: "doce",
+    prices: { brotinho: 35, grande: 64 },
   },
 ];
 
@@ -297,17 +151,80 @@ function item(
 
 export const deliveryCatalogSections: DeliveryCatalogSection[] = [
   {
+    id: "dishes",
+    label: "Pratos",
+    subtitle: "Refeições completas da casa",
+    items: [
+      item(
+        "frango-grelhado",
+        "dishes",
+        "Frango grelhado",
+        34.9,
+        "Arroz, feijão, legumes salteados e salada fresca.",
+      ),
+      item(
+        "parmegiana",
+        "dishes",
+        "Parmegiana da casa",
+        42.9,
+        "Filé empanado, molho de tomate, queijo, arroz e fritas.",
+      ),
+      item(
+        "risoto-cogumelos",
+        "dishes",
+        "Risoto de cogumelos",
+        39.9,
+        "Arroz arbóreo, cogumelos, parmesão e ervas frescas.",
+      ),
+      item(
+        "bowl-brasileiro",
+        "dishes",
+        "Bowl brasileiro",
+        31.9,
+        "Arroz, feijão, abóbora assada, couve e ovo mollet.",
+      ),
+    ],
+  },
+  {
+    id: "sandwiches",
+    label: "Lanches",
+    subtitle: "Clássicos com ingredientes frescos",
+    items: [
+      item(
+        "burger-alameda",
+        "sandwiches",
+        "Burger Alameda",
+        29.9,
+        "Carne artesanal, queijo, cebola caramelizada e molho da casa.",
+      ),
+      item(
+        "frango-crocante",
+        "sandwiches",
+        "Frango crocante",
+        27.9,
+        "Frango empanado, coleslaw, queijo e maionese de ervas.",
+      ),
+      item(
+        "vegetariano",
+        "sandwiches",
+        "Vegetariano grelhado",
+        26.9,
+        "Hambúrguer de grão-de-bico, queijo, tomate e rúcula.",
+      ),
+    ],
+  },
+  {
     id: "pizzas",
     label: "Pizzas",
-    subtitle: "Ate 2 sabores no mesmo pedido",
+    subtitle: "Escolha até 2 sabores",
     items: [
       {
         id: "pizza-brotinho",
         categoryId: "pizzas",
         kind: "pizza",
         name: "Pizza brotinho",
-        description: "Individual, escolha 1 ou 2 sabores.",
-        price: 20,
+        description: "Individual, com massa de fermentação lenta.",
+        price: 32,
         badge: "a partir de",
         kitchenArea: "kitchen",
       },
@@ -316,221 +233,43 @@ export const deliveryCatalogSections: DeliveryCatalogSection[] = [
         categoryId: "pizzas",
         kind: "pizza",
         name: "Pizza grande",
-        description: "8 fatias, escolha 1 ou 2 sabores.",
-        price: 45,
+        description: "8 fatias, com massa de fermentação lenta.",
+        price: 58,
         badge: "a partir de",
         kitchenArea: "kitchen",
       },
     ],
   },
   {
-    id: "sandwiches",
-    label: "Sanduiches",
-    subtitle: "Hamburgueria da casa",
-    items: [
-      item("americano", "sandwiches", "Americano", 10, "Ovo, queijo, presunto e salada."),
-      item(
-        "beliskao",
-        "sandwiches",
-        "Beliskao",
-        20,
-        "Hamburguer caseiro, ovo, queijo, presunto, salsicha, milho e salada.",
-      ),
-      item(
-        "franfile",
-        "sandwiches",
-        "Franfile",
-        24,
-        "File de frango, file de alcatra, bacon, ovo, queijo, presunto e salada.",
-      ),
-      item(
-        "minuano",
-        "sandwiches",
-        "Minuano",
-        20,
-        "Hamburguer caseiro, ovo, queijo, presunto e salada.",
-      ),
-      item("misto", "sandwiches", "Misto", 8, "Queijo e presunto."),
-      item(
-        "x-alcatra",
-        "sandwiches",
-        "X-Alcatra",
-        22,
-        "File de alcatra, bacon, ovo, queijo, presunto e salada.",
-      ),
-      item(
-        "x-bacon",
-        "sandwiches",
-        "X-Bacon",
-        22,
-        "Hamburguer caseiro, bacon, ovo, queijo, presunto e salada.",
-      ),
-      item(
-        "x-burguer",
-        "sandwiches",
-        "X-Burguer",
-        18,
-        "Hamburguer caseiro, queijo, presunto e salada.",
-      ),
-      item(
-        "x-frango",
-        "sandwiches",
-        "X-Frango",
-        22,
-        "File de frango, bacon, ovo, queijo, presunto e salada.",
-      ),
-      item(
-        "x-calabresa",
-        "sandwiches",
-        "X-Calabresa",
-        24,
-        "Hamburguer caseiro, calabresa, ovo, queijo, presunto, tomate e alface.",
-      ),
-    ],
-  },
-  {
-    id: "pastels",
-    label: "Pasteis",
-    subtitle: "Chines e japones",
-    items: [
-      item("pastel-chines-queijo", "pastels", "Pastel chines queijo", 10),
-      item("pastel-chines-misto", "pastels", "Pastel chines misto", 10),
-      item("pastel-chines-pizza", "pastels", "Pastel chines pizza", 10),
-      item("pastel-chines-carne", "pastels", "Pastel chines carne", 10),
-      item(
-        "pastel-chines-carne-sol-catupiry",
-        "pastels",
-        "Pastel chines carne de sol com catupiry",
-        10,
-      ),
-      item("pastel-chines-camarao-catupiry", "pastels", "Pastel chines camarao com catupiry", 10),
-      item("pastel-chines-legumes", "pastels", "Pastel chines legumes", 10),
-      item("pastel-chines-banana-doce", "pastels", "Pastel chines banana com doce de leite", 10),
-      item("pastel-chines-romeu", "pastels", "Pastel chines Romeu e Julieta", 10),
-      item("pastel-japones-queijo", "pastels", "Pastel japones queijo", 11),
-      item("pastel-japones-misto", "pastels", "Pastel japones misto", 11),
-      item("pastel-japones-frango", "pastels", "Pastel japones frango", 11),
-      item("pastel-japones-carne", "pastels", "Pastel japones carne", 11),
-      item("pastel-japones-pizza", "pastels", "Pastel japones pizza", 12),
-      item("pastel-japones-carne-azeitona", "pastels", "Pastel japones carne c/ azeitona", 12),
-      item("pastel-japones-frango-catupiry", "pastels", "Pastel japones frango c/ catupiry", 12),
-      item("pastel-japones-frango-bacon", "pastels", "Pastel japones frango c/ bacon", 12),
-      item("pastel-japones-calabresa-queijo", "pastels", "Pastel japones calabresa c/ queijo", 12),
-      item(
-        "pastel-japones-mistao",
-        "pastels",
-        "Pastel japones mistao",
-        13,
-        "Carne, frango, queijo, presunto e catupiry.",
-      ),
-    ],
-  },
-  {
-    id: "snacks",
-    label: "Salgados",
-    subtitle: "Balcao e entrega",
-    items: [
-      item("coxinha-frango", "snacks", "Coxinha de frango", 9),
-      item("coxinha-frango-bacon", "snacks", "Coxinha de frango c/ bacon", 9),
-      item("coxinha-frango-catupiry", "snacks", "Coxinha de frango c/ catupiry", 9),
-      item("coxinha-frango-cheddar", "snacks", "Coxinha de frango c/ cheddar", 9),
-      item("coxinha-charque", "snacks", "Coxinha de charque", 11),
-      item("enroladinho-camarao", "snacks", "Enroladinho de camarao", 11),
-      item("enroladinho-salsicha", "snacks", "Enroladinho de salsicha", 8.5),
-      item("boliviano", "snacks", "Boliviano", 9),
-      item("pao-queijo", "snacks", "Pao de queijo", 10),
-      item("empada-frango", "snacks", "Empada de frango", 8.5),
-      item("empada-camarao", "snacks", "Empada de camarao", 8.5),
-      item("pastel-forno-frango", "snacks", "Pastel de forno frango", 9.5),
-      item("pastel-forno-frango-coalho", "snacks", "Pastel de forno frango c/ coalho", 9.5),
-      item("pao-frango", "snacks", "Pao de frango", 10),
-      item("empada-carne-sol-nata", "snacks", "Empada de carne de sol na nata", 8.5),
-    ],
-  },
-  {
-    id: "tapioca",
-    label: "Tapioca",
-    subtitle: "Doces e salgadas",
-    items: [
-      item("tapioca-coco", "tapioca", "Tradicional de coco", 10),
-      item("tapioca-coco-leite-condensado", "tapioca", "Coco com leite condensado", 12),
-      item("tapioca-coco-queijo", "tapioca", "Coco com queijo", 12),
-      item("tapioca-coco-queijo-presunto", "tapioca", "Coco com queijo e presunto", 12),
-      item("tapioca-frango-catupiry", "tapioca", "Frango com catupiry", 15),
-      item("tapioca-carne-sol-queijo", "tapioca", "Carne de sol com queijo", 15),
-      item("tapioca-doce-leite", "tapioca", "Doce de leite", 12),
-    ],
-  },
-  {
     id: "portions",
-    label: "Porcoes",
-    subtitle: "Acompanhamentos e adicionais",
+    label: "Para compartilhar",
+    subtitle: "Entradas e acompanhamentos",
     items: [
-      item("batata-frita", "portions", "Batata frita porcao", 10),
-      item("adicional-hamburguer", "portions", "Adicional hamburguer caseiro", 6),
-      item("adicional-carne-moida", "portions", "Adicional carne moida", 6),
-      item("adicional-bacon", "portions", "Adicional bacon", 3),
-      item("adicional-queijo", "portions", "Adicional queijo", 2),
-      item("adicional-presunto", "portions", "Adicional presunto", 2),
-      item("adicional-ovo", "portions", "Adicional ovo", 2),
-      item("adicional-salsicha", "portions", "Adicional salsicha", 2),
+      item("fritas-ervas", "portions", "Fritas com ervas", 22.9, "Porção crocante com molho da casa."),
+      item("mandioca", "portions", "Mandioca cremosa", 23.9, "Mandioca frita com manteiga de garrafa."),
+      item("iscas-frango", "portions", "Iscas de frango", 31.9, "Frango crocante e maionese de páprica."),
     ],
   },
   {
     id: "drinks",
     label: "Bebidas",
-    subtitle: "Refris, agua e cafe",
+    subtitle: "Geladas e preparadas na hora",
     items: [
-      item("agua-gas", "drinks", "Agua c/ gas", 4, undefined, "bar"),
-      item("agua-sem-gas", "drinks", "Agua s/ gas", 3, undefined, "bar"),
-      item("guarana-caculinha", "drinks", "Guarana caculinha", 3, undefined, "bar"),
-      item("coca-caculinha", "drinks", "Coca-Cola caculinha", 6, undefined, "bar"),
-      item("coca-lata", "drinks", "Coca-Cola lata", 6, undefined, "bar"),
-      item("coca-zero-lata", "drinks", "Coca-Cola Zero lata", 6, undefined, "bar"),
-      item("fanta-laranja-lata", "drinks", "Fanta laranja lata", 6, undefined, "bar"),
-      item("guarana-lata", "drinks", "Guarana lata", 6, undefined, "bar"),
-      item("guarana-1l", "drinks", "Guarana 1 litro", 10, undefined, "bar"),
-      item("coca-1l", "drinks", "Coca-Cola 1 litro", 10, undefined, "bar"),
-      item("h2o", "drinks", "H2O", 6, undefined, "bar"),
-      item("cafe", "drinks", "Cafe", 3, undefined, "bar"),
-      item("cafe-leite", "drinks", "Cafe com leite", 4, undefined, "bar"),
-    ],
-  },
-  {
-    id: "juices",
-    label: "Sucos",
-    subtitle: "400 ml, 500 ml e 770 ml",
-    items: [
-      ...["caldo-cana", "acerola", "caja", "caju", "laranja", "limao"].flatMap((slug) => {
-        const names: Record<string, string> = {
-          "caldo-cana": "Caldo de cana",
-          acerola: "Acerola",
-          caja: "Caja",
-          caju: "Caju",
-          laranja: "Laranja",
-          limao: "Limao",
-        };
-
-        return [
-          item(`suco-${slug}-400`, "juices", `${names[slug]} 400 ml`, 8, undefined, "bar"),
-          item(`suco-${slug}-500`, "juices", `${names[slug]} 500 ml`, 10, undefined, "bar"),
-          item(`suco-${slug}-770`, "juices", `${names[slug]} 770 ml`, 12, undefined, "bar"),
-        ];
-      }),
+      item("agua-sem-gas", "drinks", "Água sem gás", 5, undefined, "bar"),
+      item("agua-com-gas", "drinks", "Água com gás", 6, undefined, "bar"),
+      item("refrigerante-lata", "drinks", "Refrigerante lata", 7, undefined, "bar"),
+      item("limonada", "drinks", "Limonada da casa", 12, "Limão, hortelã e gelo.", "bar"),
+      item("cafe-coado", "drinks", "Café coado", 7, "Grãos selecionados.", "bar"),
     ],
   },
   {
     id: "sweets",
-    label: "Doces",
-    subtitle: "Sobremesas",
+    label: "Sobremesas",
+    subtitle: "Para fechar bem",
     items: [
-      item("bem-casado", "sweets", "Bem casado", 4),
-      item("moranguinho", "sweets", "Moranguinho", 4),
-      item("brigadeiro-tradicional", "sweets", "Brigadeiro tradicional", 4),
-      item("tortelete", "sweets", "Tortelete", 5),
-      item("pudim", "sweets", "Pudim", 7),
-      item("mousse-maracuja", "sweets", "Mousse de maracuja", 6),
-      item("tortinha-limao", "sweets", "Tortinha de limao", 5),
+      item("pudim", "sweets", "Pudim da casa", 14.9, "Fatia com calda de caramelo.", "pastry"),
+      item("brownie", "sweets", "Brownie com sorvete", 19.9, "Chocolate, sorvete de creme e calda.", "pastry"),
+      item("cheesecake", "sweets", "Cheesecake de frutas vermelhas", 18.9, undefined, "pastry"),
     ],
   },
 ];
@@ -538,7 +277,7 @@ export const deliveryCatalogSections: DeliveryCatalogSection[] = [
 export function getDeliveryCatalogItem(itemId: string) {
   return deliveryCatalogSections
     .flatMap((section) => section.items)
-    .find((item) => item.id === itemId);
+    .find((catalogItem) => catalogItem.id === itemId);
 }
 
 export function getDeliveryZone(zoneId: string) {

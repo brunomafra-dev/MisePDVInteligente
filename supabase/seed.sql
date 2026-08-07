@@ -31,6 +31,9 @@ where order_id in (
 delete from public.orders
 where unit_id = '00000000-0000-4000-8000-000000000101';
 
+delete from public.order_counters
+where unit_id = '00000000-0000-4000-8000-000000000101';
+
 delete from public.recipe_items
 where product_id in (
   select id from public.products
@@ -67,8 +70,8 @@ where id = '00000000-0000-4000-8000-000000000001';
 insert into public.organizations (id, name, logo_url, plan_code, plan_price, enabled_modules)
 values (
   '00000000-0000-4000-8000-000000000001',
-  'Casa Aurora',
-  '/logos/casa-aurora.svg',
+  'Bistrô Alameda',
+  '/logos/bistro-alameda.svg',
   'essential',
   59.90,
   array['delivery_site', 'whatsapp_status']
@@ -78,7 +81,7 @@ insert into public.restaurant_units (id, organization_id, name, city, neighborho
 values (
   '00000000-0000-4000-8000-000000000101',
   '00000000-0000-4000-8000-000000000001',
-  'Casa Aurora Centro',
+  'Bistrô Alameda Centro',
   'Cidade demonstrativa',
   'Centro',
   false
@@ -114,13 +117,13 @@ values
 
 insert into public.inventory_lots (id, ingredient_id, supplier, batch_code, quantity, expires_at, received_at)
 values
-  ('00000000-0000-4000-8000-000000000601', '00000000-0000-4000-8000-000000000501', 'Atacadao AL', 'FAR-0426', 50, '2026-08-20', '2026-04-25'),
-  ('00000000-0000-4000-8000-000000000602', '00000000-0000-4000-8000-000000000502', 'Ceasa', 'MOL-0501', 13.5, '2026-05-09', '2026-05-01'),
-  ('00000000-0000-4000-8000-000000000603', '00000000-0000-4000-8000-000000000503', 'Laticinio Sertao', 'MUS-0501', 8, '2026-05-06', '2026-05-01'),
-  ('00000000-0000-4000-8000-000000000604', '00000000-0000-4000-8000-000000000504', 'Casa das Carnes', 'CAL-0429', 7.2, '2026-05-08', '2026-04-29'),
-  ('00000000-0000-4000-8000-000000000605', '00000000-0000-4000-8000-000000000505', 'Distribuidora Regional', 'FRG-0502', 6.4, '2026-05-07', '2026-05-02'),
-  ('00000000-0000-4000-8000-000000000606', '00000000-0000-4000-8000-000000000506', 'Distribuidora Sul', 'CAT-0428', 4.8, '2026-05-12', '2026-04-28'),
-  ('00000000-0000-4000-8000-000000000607', '00000000-0000-4000-8000-000000000507', 'Casa das Carnes', 'PEP-0501', 3, '2026-05-07', '2026-05-01');
+  ('00000000-0000-4000-8000-000000000601', '00000000-0000-4000-8000-000000000501', 'Distribuidora Central', 'FAR-DEMO', 50, current_date + 90, current_date - 2),
+  ('00000000-0000-4000-8000-000000000602', '00000000-0000-4000-8000-000000000502', 'Hortifruti Regional', 'MOL-DEMO', 13.5, current_date + 12, current_date - 1),
+  ('00000000-0000-4000-8000-000000000603', '00000000-0000-4000-8000-000000000503', 'Laticinio Vale', 'MUS-DEMO', 18, current_date + 8, current_date - 1),
+  ('00000000-0000-4000-8000-000000000604', '00000000-0000-4000-8000-000000000504', 'Casa das Carnes', 'CAL-DEMO', 7.2, current_date + 14, current_date - 2),
+  ('00000000-0000-4000-8000-000000000605', '00000000-0000-4000-8000-000000000505', 'Distribuidora Regional', 'FRG-DEMO', 10.4, current_date + 6, current_date - 1),
+  ('00000000-0000-4000-8000-000000000606', '00000000-0000-4000-8000-000000000506', 'Distribuidora Central', 'CRE-DEMO', 8.8, current_date + 18, current_date - 2),
+  ('00000000-0000-4000-8000-000000000607', '00000000-0000-4000-8000-000000000507', 'Casa das Carnes', 'PEP-DEMO', 6, current_date + 10, current_date - 1);
 
 insert into public.products (id, unit_id, name, category, price, active, preparation_area)
 values
@@ -152,7 +155,7 @@ values
 
 insert into public.orders (id, unit_id, code, channel, status, table_id, customer_id, delivery_fee, discount, fiscal_status, whatsapp_status, opened_at)
 values
-  ('00000000-0000-4000-8000-000000000903', '00000000-0000-4000-8000-000000000101', '100', 'counter', 'paid', null, null, 0, 0, 'disabled', 'not_sent', '2026-05-03T10:42:00-03:00');
+  ('00000000-0000-4000-8000-000000000903', '00000000-0000-4000-8000-000000000101', '100', 'counter', 'paid', null, null, 0, 0, 'disabled', 'not_sent', now() - interval '50 minutes');
 
 insert into public.order_items (id, order_id, product_id, quantity, custom_name, unit_price, notes)
 values
@@ -160,23 +163,23 @@ values
   ('00000000-0000-4000-8000-000000001006', '00000000-0000-4000-8000-000000000903', '00000000-0000-4000-8000-000000000707', 1, null, null, null);
 
 insert into public.payments (id, order_id, method, amount, received_at)
-values ('00000000-0000-4000-8000-000000001101', '00000000-0000-4000-8000-000000000903', 'pix', 26.50, '2026-05-03T10:50:00-03:00');
+values ('00000000-0000-4000-8000-000000001101', '00000000-0000-4000-8000-000000000903', 'pix', 26.50, now() - interval '42 minutes');
 
 insert into public.cash_sessions (id, unit_id, opened_by, opened_at, opening_amount, expected_amount, status)
 values (
   '00000000-0000-4000-8000-000000001201',
   '00000000-0000-4000-8000-000000000101',
   '00000000-0000-4000-8000-000000000202',
-  '2026-05-03T11:30:00-03:00',
+  now() - interval '3 hours',
   150,
-  176.50,
+  150,
   'open'
 );
 
 insert into public.inventory_movements (id, unit_id, ingredient_id, type, quantity, cost_impact, reason, created_at)
 values
-  ('00000000-0000-4000-8000-000000001301', '00000000-0000-4000-8000-000000000101', '00000000-0000-4000-8000-000000000503', 'receipt', 8, 272.00, 'Recebimento Laticinio Sertao', '2026-05-01T09:12:00-03:00'),
-  ('00000000-0000-4000-8000-000000001302', '00000000-0000-4000-8000-000000000101', '00000000-0000-4000-8000-000000000502', 'waste', -0.6, 6.00, 'Molho vencendo descartado na abertura', '2026-05-03T08:50:00-03:00');
+  ('00000000-0000-4000-8000-000000001301', '00000000-0000-4000-8000-000000000101', '00000000-0000-4000-8000-000000000503', 'receipt', 8, 272.00, 'Recebimento Laticinio Vale', now() - interval '2 hours'),
+  ('00000000-0000-4000-8000-000000001302', '00000000-0000-4000-8000-000000000101', '00000000-0000-4000-8000-000000000502', 'waste', -0.6, 6.00, 'Molho descartado na abertura', now() - interval '90 minutes');
 
 insert into public.whatsapp_templates (id, unit_id, name, category, status, monthly_price)
 values

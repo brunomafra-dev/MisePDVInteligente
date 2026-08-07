@@ -34,13 +34,13 @@ O projeto centraliza a operação de um restaurante em um MVP SaaS/PDV com foco 
 
 ## Stack utilizada
 
-| Camada | Tecnologias |
-| --- | --- |
-| Frontend | Next.js App Router, React, TypeScript, Tailwind CSS |
-| Backend | API Routes, Zod, rate limit e serviços de domínio |
-| Dados | Supabase, schema SQL, seed e autenticação |
+| Camada      | Tecnologias                                          |
+| ----------- | ---------------------------------------------------- |
+| Frontend    | Next.js App Router, React, TypeScript, Tailwind CSS  |
+| Backend     | API Routes, Zod, rate limit e serviços de domínio    |
+| Dados       | Supabase, schema SQL, seed e autenticação            |
 | Integrações | WhatsApp, Mercado Pago e NFC-e em modo provider/mock |
-| Qualidade | ESLint, Playwright e testes de domínio com TSX |
+| Qualidade   | ESLint, Playwright e testes de domínio com TSX       |
 
 ## Arquitetura resumida
 
@@ -75,14 +75,12 @@ docs/
 
 ## Screenshots
 
-| Tela | O que demonstrar |
-| --- | --- |
-| App operacional | Painel principal com pedidos, caixa e módulos do PDV |
-| Delivery próprio | Cardápio público, carrinho e envio de pedido |
-| Estoque e ficha técnica | Insumos, validade, consumo e cálculo de CMV |
-| Site público | Landing page comercial e páginas legais |
-
-Imagem de preview disponível no projeto: [`public/mise-preview.png`](public/mise-preview.png).
+| Tela                    | O que demonstrar                                     |
+| ----------------------- | ---------------------------------------------------- |
+| App operacional         | Painel principal com pedidos, caixa e módulos do PDV |
+| Delivery próprio        | Cardápio público, carrinho e envio de pedido         |
+| Estoque e ficha técnica | Insumos, validade, consumo e cálculo de CMV          |
+| Site público            | Landing page comercial e páginas legais              |
 
 ## Funcionalidades
 
@@ -131,15 +129,29 @@ Copie `.env.example` para `.env.local` e preencha apenas o que for usar:
 NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_ANON_KEY=
 SUPABASE_SERVICE_ROLE_KEY=
+MISE_DELIVERY_UNIT_ID=
+INTEGRATIONS_MODE=mock
 FOCUS_NFE_TOKEN=
 FOCUS_NFE_BASE_URL=
 MERCADO_PAGO_ACCESS_TOKEN=
+MERCADO_PAGO_WEBHOOK_SECRET=
 MERCADO_PAGO_BASE_URL=
 WHATSAPP_ACCESS_TOKEN=
 WHATSAPP_PHONE_NUMBER_ID=
 WHATSAPP_GRAPH_BASE_URL=
 WHATSAPP_GRAPH_VERSION=
 ```
+
+`INTEGRATIONS_MODE=mock` serve apenas para desenvolvimento/testes. Em producao, os
+endpoints externos falham com seguranca quando a credencial real nao esta configurada.
+O modo `mock` e autoritativo: mesmo que existam tokens locais, nenhuma chamada externa
+real e feita enquanto ele estiver ativo. Mercado Pago real exige o access token e o
+segredo do webhook em conjunto.
+
+Em uma base Supabase ja existente, aplique as migrations de `supabase/migrations` em
+ordem. A migration `202608070001_cash_sessions_one_open_per_unit.sql` impede dois caixas
+abertos ao mesmo tempo na mesma unidade. Nao execute `supabase/seed.sql` em producao:
+ele recria o conjunto de dados da demonstracao.
 
 Scripts úteis:
 

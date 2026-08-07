@@ -13,14 +13,7 @@ import {
 const uuidSchema = z.string().uuid();
 const roleSchema = z.enum(["owner", "manager", "cashier", "kitchen", "stock"]);
 const unitMeasureSchema = z.enum(["g", "kg", "ml", "l", "un"]);
-const paymentMethodSchema = z.enum([
-  "cash",
-  "pix",
-  "credit",
-  "debit",
-  "voucher",
-  "online",
-]);
+const paymentMethodSchema = z.enum(["cash", "pix", "credit", "debit", "voucher", "online"]);
 
 const orderStatusSchema = z.enum([
   "pending_confirmation",
@@ -32,6 +25,13 @@ const orderStatusSchema = z.enum([
   "cancelled",
 ]);
 
+const pizzaConfigurationSchema = z.object({
+  type: z.literal("pizza"),
+  sizeId: z.enum(["brotinho", "grande"]),
+  flavorIds: z.array(textField(80)).min(1).max(2),
+  toppingIds: z.array(textField(80)).max(10),
+});
+
 const orderItemSchema = z.object({
   id: uuidSchema,
   productId: uuidSchema,
@@ -39,6 +39,7 @@ const orderItemSchema = z.object({
   notes: optionalTextField(500),
   name: optionalTextField(160),
   unitPrice: moneyField().optional(),
+  configuration: pizzaConfigurationSchema.optional(),
 });
 
 const paymentSchema = z.object({
@@ -52,7 +53,7 @@ const paymentSchema = z.object({
 const orderSchema = z.object({
   id: uuidSchema,
   unitId: uuidSchema,
-  code: textField(32),
+  code: textField(18).pipe(z.string().regex(/^\d+$/, "Codigo do pedido deve ser numerico")),
   channel: z.enum(["counter", "table", "delivery"]),
   status: orderStatusSchema,
   openedAt: textField(40),
@@ -70,14 +71,7 @@ const movementSchema = z.object({
   id: uuidSchema,
   unitId: uuidSchema,
   ingredientId: uuidSchema,
-  type: z.enum([
-    "receipt",
-    "sale",
-    "production",
-    "count_adjustment",
-    "waste",
-    "manual_exit",
-  ]),
+  type: z.enum(["receipt", "sale", "production", "count_adjustment", "waste", "manual_exit"]),
   quantity: signedQuantityField(),
   costImpact: moneyField(),
   reason: textField(160),
@@ -120,18 +114,22 @@ const tableSchema = z.object({
   status: z.enum(["free", "open", "closing"]),
 });
 
-const organizationSettingsSchema = z.object({
-  id: uuidSchema,
-  name: textField(160),
-}).strict();
+const organizationSettingsSchema = z
+  .object({
+    id: uuidSchema,
+    name: textField(160),
+  })
+  .strict();
 
-const unitSettingsSchema = z.object({
-  id: uuidSchema,
-  organizationId: uuidSchema,
-  name: textField(160),
-  city: textField(100),
-  neighborhood: textField(100),
-}).strict();
+const unitSettingsSchema = z
+  .object({
+    id: uuidSchema,
+    organizationId: uuidSchema,
+    name: textField(160),
+    city: textField(100),
+    neighborhood: textField(100),
+  })
+  .strict();
 
 const ingredientSchema = z.object({
   id: uuidSchema,
@@ -188,6 +186,14 @@ export const miseMutationSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("update_delivery_item_availability"),
     availability: deliveryAvailabilitySchema,
+  }),
+  z.object({
+    type: z.literal("open_cash"),
+    cashSession: z.object({
+      id: uuidSchema,
+      unitId: uuidSchema,
+      openingAmount: moneyField(),
+    }),
   }),
   z.object({
     type: z.literal("close_cash"),

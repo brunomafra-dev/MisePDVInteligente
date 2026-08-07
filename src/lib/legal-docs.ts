@@ -186,7 +186,8 @@ export const privacyPolicy: LegalDocument = {
           ["Conta e acesso", "Nome, e-mail, senha criptografada, cargo, unidade, permissoes e logs de login."],
           ["Dados do restaurante", "Razao social, nome fantasia, CNPJ, endereco, telefone, configuracoes, mesas, cardapio e usuarios."],
           ["Operacao", "Pedidos, itens, pagamentos registrados, caixa, estoque, fichas tecnicas, lotes, validade e relatorios."],
-          ["Clientes finais do restaurante", "Nome, telefone, endereco de entrega, observacoes do pedido e historico operacional."],
+          ["Clientes finais do restaurante", "Nome, telefone, CPF quando informado para finalidade fiscal, endereco de entrega, observacoes do pedido e historico operacional."],
+          ["Dados salvos no aparelho", "Nome, telefone, CPF opcional, enderecos e referencias recentes de pedidos que o consumidor escolhe manter no armazenamento local do navegador."],
           ["Fiscal e pagamento", "Dados necessarios para NFC-e, status fiscal, identificadores de transacao e informacoes retornadas por provedores."],
           ["Comunicacoes", "Mensagens de suporte, notificacoes, templates de WhatsApp, preferencias e historico de atendimento."],
           ["Tecnicos e seguranca", "IP, dispositivo, navegador, eventos de erro, logs, cookies necessarios e identificadores de sessao."],
@@ -246,6 +247,8 @@ export const privacyPolicy: LegalDocument = {
           ["Dados operacionais do restaurante", "Enquanto a conta estiver ativa ou conforme configuracao/exportacao contratada, respeitados prazos legais aplicaveis."],
           ["Registros de acesso e seguranca", "Pelo periodo necessario para seguranca, auditoria e cumprimento do Marco Civil da Internet, quando aplicavel."],
           ["Leads e contatos comerciais sem contratacao", "Ate 180 dias apos a ultima interacao ou ate pedido de exclusao/descadastro, salvo base legal para retencao."],
+          ["Dados de contato e endereco salvos no navegador", "Ate 180 dias desde a ultima atualizacao ou ate o consumidor apagar os dados deste aparelho."],
+          ["Referencias de pedidos salvas no navegador", "Ate 90 dias ou ate o consumidor usar a opcao de apagar os dados deste aparelho."],
           ["Backups", "Podem permanecer por periodo tecnico limitado ate rotacao segura, sem uso ativo ordinario."],
         ],
       },
@@ -261,6 +264,7 @@ export const privacyPolicy: LegalDocument = {
       title: "9. Cookies e tecnologias similares",
       body: [
         "Usamos cookies necessarios para login, seguranca e funcionamento do app. Cookies analiticos ou de marketing, quando usados, deverao respeitar a Politica de Cookies e controles de consentimento quando exigidos.",
+        "No delivery, o consumidor pode optar por guardar dados de contato, endereco e referencias de pedidos no armazenamento local do proprio navegador. Esses dados nao criam uma conta online, ficam acessiveis a quem usar o mesmo perfil do aparelho e podem ser apagados na tela de dados salvos.",
       ],
     },
     {

@@ -1,11 +1,7 @@
 import { z } from "zod";
 import { normalizeDeliveryPhone } from "@/features/delivery-proprio/catalog";
-import { queryMust as must } from "@/features/delivery-proprio/server";
-import {
-  parseJsonPayload,
-  PayloadError,
-  payloadErrorResponse,
-} from "@/lib/security/request";
+import { queryMust as must, resolveDeliveryUnit } from "@/features/delivery-proprio/server";
+import { parseJsonPayload, PayloadError, payloadErrorResponse } from "@/lib/security/request";
 import { enforceRateLimit } from "@/lib/security/rate-limit";
 import { textField } from "@/lib/security/sanitize";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -30,7 +26,7 @@ const publicStatusLabel: Record<OrderStatus, string> = {
   new: "Confirmado pelo restaurante",
   preparing: "Em preparo",
   ready: "Pronto",
-  delivered: "Saiu para entrega",
+  delivered: "Entregue",
   paid: "Finalizado",
   cancelled: "Cancelado",
 };
@@ -50,7 +46,7 @@ function numberValue(value: unknown) {
 
 export async function POST(request: Request) {
   const limited = await enforceRateLimit(request, {
-    scope: "delivery:pizza-e-cia:orders:lookup",
+    scope: "delivery:bistro-alameda:orders:lookup",
     limit: 60,
     windowMs: 60_000,
   });
@@ -80,6 +76,7 @@ export async function POST(request: Request) {
 
   try {
     const client = getSupabaseAdmin();
+    const unit = await resolveDeliveryUnit(client);
     const ids = parsed.data.orders.map((order) => order.id);
     const expectedPhoneByOrder = Object.fromEntries(
       parsed.data.orders.map((order) => [order.id, normalizedPhone(order.phone)]),
@@ -90,6 +87,7 @@ export async function POST(request: Request) {
         .from("orders")
         .select("id, code, status, delivery_fee, discount, opened_at, customer_id")
         .eq("channel", "delivery")
+        .eq("unit_id", unit.id)
         .in("id", ids),
     )) as Array<{
       id: string;
@@ -143,9 +141,7 @@ export async function POST(request: Request) {
           eta_min: number | string | null;
           eta_max: number | string | null;
         }>);
-    const detailsByOrder = Object.fromEntries(
-      details.map((detail) => [detail.order_id, detail]),
-    );
+    const detailsByOrder = Object.fromEntries(details.map((detail) => [detail.order_id, detail]));
     const itemsByOrder = items.reduce<
       Record<string, Array<{ name: string; quantity: number; unitPrice: number }>>
     >((groups, item) => {
@@ -172,10 +168,7 @@ export async function POST(request: Request) {
       })
       .map((order) => {
         const orderItems = itemsByOrder[order.id] ?? [];
-        const subtotal = orderItems.reduce(
-          (sum, item) => sum + item.quantity * item.unitPrice,
-          0,
-        );
+        const subtotal = orderItems.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
         const deliveryFee = numberValue(order.delivery_fee);
         const total = Math.max(0, subtotal + deliveryFee - numberValue(order.discount));
         const detail = detailsByOrder[order.id];

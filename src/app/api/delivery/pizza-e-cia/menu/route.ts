@@ -9,7 +9,7 @@ import { getSupabaseAdmin } from "@/lib/supabase/server";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  const limited = await enforceRateLimit(request, apiRateLimit("delivery:pizza-e-cia:menu"));
+  const limited = await enforceRateLimit(request, apiRateLimit("delivery:bistro-alameda:menu"));
 
   if (limited) return limited;
 
@@ -27,17 +27,19 @@ export async function GET(request: Request) {
       availability,
     });
   } catch (error) {
-    return Response.json({
-      ok: true,
-      store: {
-        name: deliveryStore.name,
-        open: true,
+    console.error("Delivery menu unavailable", error);
+
+    return Response.json(
+      {
+        ok: false,
+        store: {
+          name: deliveryStore.name,
+          open: false,
+        },
+        availability: {},
+        warning: "Cardapio temporariamente indisponivel",
       },
-      availability: {},
-      warning:
-        error instanceof Error
-          ? error.message
-          : "Disponibilidade dinamica indisponivel",
-    });
+      { status: 503 },
+    );
   }
 }

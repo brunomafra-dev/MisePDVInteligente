@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-labelledby="title desc">
+  <title id="title">Bistrô Alameda</title>
+  <desc id="desc">Monograma do Bistrô Alameda em um arco verde e dourado</desc>
+  <rect width="160" height="160" rx="32" fill="#f7f2e7"/>
+  <path d="M28 132V72c0-31 21-50 52-50s52 19 52 50v60Z" fill="#174f3b"/>
+  <path d="M43 132V75c0-23 14-37 37-37s37 14 37 37v57Z" fill="#f7f2e7"/>
+  <path d="M55 113 78 54h6l23 59h-15l-4-12H73l-4 12Zm22-25h8l-4-14Z" fill="#b9852e"/>
+  <path d="M54 122h53" stroke="#174f3b" stroke-width="7" stroke-linecap="round"/>
+</svg>

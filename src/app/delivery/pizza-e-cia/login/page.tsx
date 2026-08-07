@@ -1,12 +1,5 @@
-import type { Metadata } from "next";
-import { deliveryStore } from "@/features/delivery-proprio/catalog";
-import { DeliveryLoginPage } from "@/features/delivery-proprio/login-page";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: `Login | ${deliveryStore.name}`,
-  description: "Login rapido do delivery proprio.",
-};
-
-export default function PizzaECiaDeliveryLoginPage() {
-  return <DeliveryLoginPage />;
+export default function LegacyPizzaECiaDeliveryLoginPage() {
+  redirect("/delivery/bistro-alameda/login");
 }

@@ -53,11 +53,25 @@ type LegacySavedDeliveryProfile = Partial<
 export const accountStorageKey = `Mise:${deliveryStore.slug}:delivery-account:v1`;
 const legacyProfileStorageKey = `Mise:${deliveryStore.slug}:delivery-profile:v1`;
 const ordersStorageKey = `Mise:${deliveryStore.slug}:orders:v1`;
+const previousStoreSlugs = ["casa-aurora", "pizza-e-cia"];
+const accountRetentionMs = 180 * 24 * 60 * 60 * 1000;
+
+function storageKeysForSlug(slug: string) {
+  return {
+    account: `Mise:${slug}:delivery-account:v1`,
+    profile: `Mise:${slug}:delivery-profile:v1`,
+    orders: `Mise:${slug}:orders:v1`,
+  };
+}
 
 function browserStorage() {
   if (typeof window === "undefined") return null;
 
-  return window.localStorage;
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
 }
 
 export function createDeliveryStorageId(prefix: string) {
@@ -128,6 +142,12 @@ function normalizeAccount(account: Partial<SavedDeliveryAccount>) {
   } satisfies SavedDeliveryAccount;
 }
 
+function accountIsExpired(account: SavedDeliveryAccount) {
+  const updatedAt = Date.parse(account.updatedAt);
+
+  return !Number.isFinite(updatedAt) || updatedAt < Date.now() - accountRetentionMs;
+}
+
 function migrateLegacyProfile(profile: LegacySavedDeliveryProfile) {
   if (!profile.name || !profile.phone) return null;
 
@@ -159,35 +179,66 @@ export function readSavedAccount() {
     const rawAccount = storage.getItem(accountStorageKey);
 
     if (rawAccount) {
-      return normalizeAccount(JSON.parse(rawAccount) as Partial<SavedDeliveryAccount>);
+      const account = normalizeAccount(JSON.parse(rawAccount) as Partial<SavedDeliveryAccount>);
+
+      if (!account || accountIsExpired(account)) {
+        storage.removeItem(accountStorageKey);
+        return null;
+      }
+
+      return account;
     }
 
-    const rawLegacyProfile = storage.getItem(legacyProfileStorageKey);
+    const previousAccount = previousStoreSlugs
+      .map((slug) => storageKeysForSlug(slug))
+      .map((keys) => ({
+        keys,
+        raw: storage.getItem(keys.account) ?? storage.getItem(keys.profile),
+      }))
+      .find((candidate) => candidate.raw);
+    const rawLegacyProfile = storage.getItem(legacyProfileStorageKey) ?? previousAccount?.raw;
     if (!rawLegacyProfile) return null;
 
-    const migratedAccount = migrateLegacyProfile(
-      JSON.parse(rawLegacyProfile) as LegacySavedDeliveryProfile,
-    );
+    const parsedLegacy = JSON.parse(rawLegacyProfile) as
+      LegacySavedDeliveryProfile | Partial<SavedDeliveryAccount>;
+    const migratedAccount =
+      "addresses" in parsedLegacy
+        ? normalizeAccount(parsedLegacy)
+        : migrateLegacyProfile(parsedLegacy);
 
-    if (migratedAccount) writeSavedAccount(migratedAccount);
+    if (previousAccount) {
+      storage.removeItem(previousAccount.keys.account);
+      storage.removeItem(previousAccount.keys.profile);
+    }
+    storage.removeItem(legacyProfileStorageKey);
 
-    return migratedAccount;
+    if (migratedAccount && !accountIsExpired(migratedAccount)) {
+      writeSavedAccount(migratedAccount);
+    }
+
+    return migratedAccount && !accountIsExpired(migratedAccount) ? migratedAccount : null;
   } catch {
     return null;
   }
 }
 
 export function writeSavedAccount(account: SavedDeliveryAccount) {
-  const storage = browserStorage();
-  if (!storage) return;
+  try {
+    const storage = browserStorage();
+    if (!storage) return false;
 
-  storage.setItem(
-    accountStorageKey,
-    JSON.stringify({
-      ...account,
-      updatedAt: new Date().toISOString(),
-    }),
-  );
+    storage.setItem(
+      accountStorageKey,
+      JSON.stringify({
+        ...account,
+        updatedAt: new Date().toISOString(),
+      }),
+    );
+
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function getDefaultAddress(account: SavedDeliveryAccount) {
@@ -250,10 +301,7 @@ export function accountFromCheckout(
     reference: checkout.reference,
   });
   const addresses = nextAddress
-    ? [
-        nextAddress,
-        ...currentAccount.addresses.filter((address) => address.id !== nextAddress.id),
-      ]
+    ? [nextAddress, ...currentAccount.addresses.filter((address) => address.id !== nextAddress.id)]
     : currentAccount.addresses;
 
   return {
@@ -273,25 +321,68 @@ export function readSavedOrders() {
     const storage = browserStorage();
     if (!storage) return [];
 
-    const rawOrders = storage.getItem(ordersStorageKey);
+    const previousOrdersKey = previousStoreSlugs
+      .map((slug) => storageKeysForSlug(slug).orders)
+      .find((key) => storage.getItem(key));
+    const rawOrders =
+      storage.getItem(ordersStorageKey) ??
+      (previousOrdersKey ? storage.getItem(previousOrdersKey) : null);
     if (!rawOrders) return [];
 
     const parsed = JSON.parse(rawOrders) as Partial<SavedOrderReference>[];
 
-    return parsed
-      .filter(
-        (order): order is SavedOrderReference =>
-          Boolean(order.id && order.code && order.phone && order.createdAt),
+    const oldestReferenceDate = Date.now() - 90 * 24 * 60 * 60 * 1000;
+    const normalized = parsed
+      .filter((order): order is SavedOrderReference =>
+        Boolean(
+          order.id &&
+          order.code &&
+          order.phone &&
+          order.createdAt &&
+          Date.parse(order.createdAt) >= oldestReferenceDate,
+        ),
       )
       .slice(0, 20);
+
+    if (normalized.length === 0) {
+      storage.removeItem(ordersStorageKey);
+    } else if (!storage.getItem(ordersStorageKey) || normalized.length !== parsed.length) {
+      writeSavedOrders(normalized);
+    }
+    if (previousOrdersKey) storage.removeItem(previousOrdersKey);
+
+    return normalized;
   } catch {
     return [];
   }
 }
 
 export function writeSavedOrders(orders: SavedOrderReference[]) {
+  try {
+    const storage = browserStorage();
+    if (!storage) return false;
+
+    storage.setItem(ordersStorageKey, JSON.stringify(orders.slice(0, 20)));
+
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function clearSavedDeliveryData() {
   const storage = browserStorage();
   if (!storage) return;
 
-  storage.setItem(ordersStorageKey, JSON.stringify(orders.slice(0, 20)));
+  storage.removeItem(accountStorageKey);
+  storage.removeItem(legacyProfileStorageKey);
+  storage.removeItem(ordersStorageKey);
+
+  for (const slug of previousStoreSlugs) {
+    const keys = storageKeysForSlug(slug);
+
+    storage.removeItem(keys.account);
+    storage.removeItem(keys.profile);
+    storage.removeItem(keys.orders);
+  }
 }

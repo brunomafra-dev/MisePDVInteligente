@@ -177,7 +177,9 @@ function organizationLogoUrl(row: DbRow) {
   const logoUrl = optionalString(row, "logo_url");
 
   if (logoUrl) return logoUrl;
-  if (stringValue(row, "name") === "Casa Aurora") return "/logos/casa-aurora.svg";
+  if (stringValue(row, "name") === "Bistrô Alameda") {
+    return "/logos/bistro-alameda.svg";
+  }
 
   return undefined;
 }
@@ -302,6 +304,18 @@ function mapMiseData({
 }): MiseData {
   const itemsByOrder = groupBy(orderItemRows, "order_id");
   const paymentsByOrder = groupBy(paymentRows, "order_id");
+  const selectedCashRow = [...cashRows].sort((left, right) => {
+    const statusDifference =
+      Number(stringValue(right, "status") === "open") -
+      Number(stringValue(left, "status") === "open");
+
+    if (statusDifference !== 0) return statusDifference;
+
+    return (
+      Date.parse(stringValue(right, "opened_at")) -
+      Date.parse(stringValue(left, "opened_at"))
+    );
+  })[0];
 
   return {
     organization: {
@@ -372,17 +386,25 @@ function mapMiseData({
     orders: orderRows.map((row) => mapOrder(row, itemsByOrder, paymentsByOrder)),
     deliveryDetails: deliveryDetailRows.map(mapDeliveryDetail),
     deliveryAvailability: deliveryAvailabilityRows.map(mapDeliveryAvailability),
-    cashSession: cashRows[0]
+    cashSession: selectedCashRow
       ? {
-          id: stringValue(cashRows[0], "id"),
-          unitId: stringValue(cashRows[0], "unit_id"),
-          openedBy: stringValue(cashRows[0], "opened_by"),
-          openedAt: stringValue(cashRows[0], "opened_at"),
-          openingAmount: numberValue(cashRows[0], "opening_amount"),
-          expectedAmount: numberValue(cashRows[0], "expected_amount"),
-          status: stringValue(cashRows[0], "status", "open") as CashSession["status"],
+          id: stringValue(selectedCashRow, "id"),
+          unitId: stringValue(selectedCashRow, "unit_id"),
+          openedBy: stringValue(selectedCashRow, "opened_by"),
+          openedAt: stringValue(selectedCashRow, "opened_at"),
+          openingAmount: numberValue(selectedCashRow, "opening_amount"),
+          expectedAmount: numberValue(selectedCashRow, "expected_amount"),
+          status: stringValue(selectedCashRow, "status", "open") as CashSession["status"],
         }
-      : demoData.cashSession,
+      : {
+          id: "",
+          unitId: stringValue(unit, "id"),
+          openedBy: "",
+          openedAt: "",
+          openingAmount: 0,
+          expectedAmount: 0,
+          status: "closed",
+        },
     movements: movementRows.map<InventoryMovement>((row) => ({
       id: stringValue(row, "id"),
       unitId: stringValue(row, "unit_id"),

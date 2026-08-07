@@ -7,6 +7,8 @@ import {
   textField,
 } from "@/lib/security/sanitize";
 
+export class IntegrationUnavailableError extends Error {}
+
 export const fiscalItemSchema = z.object({
   sku: textField(80),
   name: textField(160),
@@ -42,7 +44,7 @@ export const createPaymentSchema = z.object({
   unitId: textField(80),
   orderId: textField(80),
   amount: positiveMoneyField(),
-  method: z.enum(["pix", "card"]),
+  method: z.literal("pix"),
   customerEmail: emailField().optional(),
 });
 
@@ -51,6 +53,20 @@ export const whatsappTemplateSchema = z.object({
   to: textField(30, 8),
   templateName: textField(80),
   parameters: z.record(textField(80), textField(500)).default({}),
+});
+
+export const whatsappOrderEventSchema = z.object({
+  unitId: textField(80),
+  orderId: textField(80),
+  event: z.enum([
+    "pending_confirmation",
+    "new",
+    "preparing",
+    "ready",
+    "delivered",
+    "paid",
+    "cancelled",
+  ]),
 });
 
 export type IssueNfceInput = z.infer<typeof issueNfceSchema>;

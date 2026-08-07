@@ -111,6 +111,11 @@ create table public.orders (
   closed_at timestamptz
 );
 
+create table public.order_counters (
+  unit_id uuid primary key references public.restaurant_units(id) on delete cascade,
+  last_code bigint not null default 100 check (last_code >= 100)
+);
+
 create table public.order_items (
   id uuid primary key default gen_random_uuid(),
   order_id uuid not null references public.orders(id) on delete cascade,
@@ -170,6 +175,10 @@ create table public.cash_sessions (
   status text not null default 'open'
 );
 
+create unique index cash_sessions_one_open_per_unit
+  on public.cash_sessions(unit_id)
+  where status = 'open';
+
 create table public.inventory_movements (
   id uuid primary key default gen_random_uuid(),
   unit_id uuid not null references public.restaurant_units(id) on delete cascade,
@@ -222,6 +231,7 @@ alter table public.inventory_lots enable row level security;
 alter table public.products enable row level security;
 alter table public.recipe_items enable row level security;
 alter table public.orders enable row level security;
+alter table public.order_counters enable row level security;
 alter table public.order_items enable row level security;
 alter table public.delivery_order_details enable row level security;
 alter table public.delivery_catalog_availability enable row level security;
@@ -233,6 +243,10 @@ alter table public.whatsapp_templates enable row level security;
 alter table public.security_rate_limits enable row level security;
 
 create index idx_orders_unit_status on public.orders(unit_id, status);
+create unique index orders_unit_code_key on public.orders(unit_id, code);
+create unique index orders_one_active_per_table
+  on public.orders(table_id)
+  where table_id is not null and status not in ('paid', 'cancelled');
 create index idx_delivery_order_details_order on public.delivery_order_details(order_id);
 create index idx_delivery_catalog_availability_unit on public.delivery_catalog_availability(unit_id);
 create index idx_inventory_lots_expiry on public.inventory_lots(ingredient_id, expires_at);
@@ -278,3 +292,53 @@ $$;
 
 revoke all on function public.take_rate_limit(text, integer, integer) from public;
 grant execute on function public.take_rate_limit(text, integer, integer) to service_role;
+
+create or replace function public.next_order_code(p_unit_id uuid)
+returns text
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_next bigint;
+begin
+  insert into public.order_counters (unit_id, last_code)
+  values (p_unit_id, 101)
+  on conflict (unit_id) do update
+    set last_code = order_counters.last_code + 1
+  returning order_counters.last_code into v_next;
+
+  if v_next is null then
+    raise exception 'Nao foi possivel alocar o codigo do pedido';
+  end if;
+
+  return v_next::text;
+end;
+$$;
+
+revoke all on function public.next_order_code(uuid) from public, anon, authenticated;
+grant execute on function public.next_order_code(uuid) to service_role;
+
+create or replace function public.sync_order_counter()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.code ~ '^[0-9]{1,18}$' then
+    insert into public.order_counters (unit_id, last_code)
+    values (new.unit_id, greatest(new.code::bigint, 100))
+    on conflict (unit_id) do update
+      set last_code = greatest(order_counters.last_code, excluded.last_code);
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function public.sync_order_counter() from public, anon, authenticated;
+
+create trigger orders_sync_counter
+after insert or update of code, unit_id on public.orders
+for each row execute function public.sync_order_counter();

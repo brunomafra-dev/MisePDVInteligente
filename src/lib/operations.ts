@@ -146,7 +146,7 @@ export function nextOrderStatus(status: OrderStatus): OrderStatus {
     new: "preparing",
     preparing: "ready",
     ready: "delivered",
-    delivered: "paid",
+    delivered: "delivered",
     paid: "paid",
     cancelled: "cancelled",
   };

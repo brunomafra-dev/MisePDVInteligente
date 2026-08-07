@@ -1,12 +1,22 @@
 import type { MiseData } from "./types";
 
-const now = "2026-05-03T11:30:00-03:00";
+const demoReferenceTime = new Date();
+
+function demoIsoMinutesAgo(minutes: number) {
+  return new Date(demoReferenceTime.getTime() - minutes * 60 * 1000).toISOString();
+}
+
+function demoDateDaysFromNow(days: number) {
+  return new Date(demoReferenceTime.getTime() + days * 24 * 60 * 60 * 1000)
+    .toISOString()
+    .slice(0, 10);
+}
 
 export const demoData: MiseData = {
   organization: {
     id: "org-mise",
-    name: "Casa Aurora",
-    logoUrl: "/logos/casa-aurora.svg",
+    name: "Bistrô Alameda",
+    logoUrl: "/logos/bistro-alameda.svg",
     planCode: "essential",
     planPrice: 59.9,
     enabledModules: ["delivery_site"],
@@ -14,7 +24,7 @@ export const demoData: MiseData = {
   unit: {
     id: "unit-ponta-verde",
     organizationId: "org-mise",
-    name: "Casa Aurora Centro",
+    name: "Bistrô Alameda Centro",
     city: "Cidade demonstrativa",
     neighborhood: "Centro",
     fiscalEnabled: false,
@@ -123,65 +133,65 @@ export const demoData: MiseData = {
     {
       id: "lot-farinha-1",
       ingredientId: "ing-farinha",
-      supplier: "Atacadao AL",
-      batchCode: "FAR-0426",
+      supplier: "Distribuidora Central",
+      batchCode: "FAR-DEMO-01",
       quantity: 50,
-      expiresAt: "2026-08-20",
-      receivedAt: "2026-04-25",
+      expiresAt: demoDateDaysFromNow(120),
+      receivedAt: demoDateDaysFromNow(-12),
     },
     {
       id: "lot-molho-1",
       ingredientId: "ing-molho",
       supplier: "Ceasa",
-      batchCode: "MOL-0501",
+      batchCode: "MOL-DEMO-01",
       quantity: 13.5,
-      expiresAt: "2026-05-09",
-      receivedAt: "2026-05-01",
+      expiresAt: demoDateDaysFromNow(6),
+      receivedAt: demoDateDaysFromNow(-2),
     },
     {
       id: "lot-mussarela-1",
       ingredientId: "ing-mussarela",
-      supplier: "Laticinio Sertao",
-      batchCode: "MUS-0501",
+      supplier: "Laticínios Horizonte",
+      batchCode: "MUS-DEMO-01",
       quantity: 8,
-      expiresAt: "2026-05-06",
-      receivedAt: "2026-05-01",
+      expiresAt: demoDateDaysFromNow(3),
+      receivedAt: demoDateDaysFromNow(-2),
     },
     {
       id: "lot-calabresa-1",
       ingredientId: "ing-calabresa",
       supplier: "Casa das Carnes",
-      batchCode: "CAL-0429",
+      batchCode: "CAL-DEMO-01",
       quantity: 7.2,
-      expiresAt: "2026-05-08",
-      receivedAt: "2026-04-29",
+      expiresAt: demoDateDaysFromNow(5),
+      receivedAt: demoDateDaysFromNow(-3),
     },
     {
       id: "lot-frango-1",
       ingredientId: "ing-frango",
       supplier: "Distribuidora Regional",
-      batchCode: "FRG-0502",
+      batchCode: "FRG-DEMO-01",
       quantity: 6.4,
-      expiresAt: "2026-05-07",
-      receivedAt: "2026-05-02",
+      expiresAt: demoDateDaysFromNow(4),
+      receivedAt: demoDateDaysFromNow(-1),
     },
     {
       id: "lot-catupiry-1",
       ingredientId: "ing-catupiry",
       supplier: "Distribuidora Sul",
-      batchCode: "CAT-0428",
+      batchCode: "REQ-DEMO-01",
       quantity: 4.8,
-      expiresAt: "2026-05-12",
-      receivedAt: "2026-04-28",
+      expiresAt: demoDateDaysFromNow(9),
+      receivedAt: demoDateDaysFromNow(-3),
     },
     {
       id: "lot-pepperoni-1",
       ingredientId: "ing-pepperoni",
       supplier: "Casa das Carnes",
-      batchCode: "PEP-0501",
+      batchCode: "PEP-DEMO-01",
       quantity: 3,
-      expiresAt: "2026-05-07",
-      receivedAt: "2026-05-01",
+      expiresAt: demoDateDaysFromNow(7),
+      receivedAt: demoDateDaysFromNow(-2),
     },
   ],
   products: [
@@ -375,7 +385,7 @@ export const demoData: MiseData = {
       code: "100",
       channel: "counter",
       status: "paid",
-      openedAt: "2026-05-03T10:42:00-03:00",
+      openedAt: demoIsoMinutesAgo(45),
       items: [
         {
           id: "item-100-1",
@@ -394,7 +404,7 @@ export const demoData: MiseData = {
           id: "pay-100",
           method: "pix",
           amount: 26.5,
-          receivedAt: "2026-05-03T10:50:00-03:00",
+          receivedAt: demoIsoMinutesAgo(35),
         },
       ],
       fiscalStatus: "disabled",
@@ -407,7 +417,7 @@ export const demoData: MiseData = {
     id: "cash-0503",
     unitId: "unit-ponta-verde",
     openedBy: "usr-caixa",
-    openedAt: now,
+    openedAt: demoIsoMinutesAgo(90),
     openingAmount: 150,
     expectedAmount: 176.5,
     status: "open",
@@ -420,8 +430,8 @@ export const demoData: MiseData = {
       type: "receipt",
       quantity: 8,
       costImpact: 272,
-      reason: "Recebimento Laticinio Sertao",
-      createdAt: "2026-05-01T09:12:00-03:00",
+      reason: "Recebimento Laticínios Horizonte",
+      createdAt: demoIsoMinutesAgo(2 * 24 * 60),
     },
     {
       id: "mov-2",
@@ -431,7 +441,7 @@ export const demoData: MiseData = {
       quantity: -0.6,
       costImpact: 6,
       reason: "Molho vencendo descartado na abertura",
-      createdAt: "2026-05-03T08:50:00-03:00",
+      createdAt: demoIsoMinutesAgo(160),
     },
   ],
   whatsappTemplates: [

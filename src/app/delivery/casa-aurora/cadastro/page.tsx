@@ -1,12 +1,5 @@
-import type { Metadata } from "next";
-import { deliveryStore } from "@/features/delivery-proprio/catalog";
-import { DeliveryAccountPage } from "@/features/delivery-proprio/account-page";
-
-export const metadata: Metadata = {
-  title: `Cadastro | ${deliveryStore.name}`,
-  description: "Cadastro rapido com enderecos para o delivery proprio.",
-};
+import { redirect } from "next/navigation";
 
 export default function CasaAuroraDeliveryAccountPage() {
-  return <DeliveryAccountPage />;
+  redirect("/delivery/bistro-alameda/cadastro");
 }
