@@ -168,6 +168,10 @@ Arquivos de governanca e CI estao em `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_
 
 O diagnostico tecnico da sprint esta em [`docs/engineering-audit.md`](docs/engineering-audit.md).
 
+### Atividade do Supabase
+
+O arquivo `vercel.json` agenda uma chamada diaria ao endpoint publico do cardapio. Essa chamada executa consultas somente-leitura no Supabase e mantem atividade no projeto gratuito. O cron passa a valer automaticamente no proximo deploy de producao da Vercel.
+
 ## Link para Demo
 
 https://misepdvinteligente.vercel.app/
