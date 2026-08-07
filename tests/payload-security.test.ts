@@ -1,9 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-  parseJsonPayload,
-  PayloadError,
-} from "../src/lib/security/request";
+import { parseJsonPayload, PayloadError } from "../src/lib/security/request";
 import { sanitizeText } from "../src/lib/security/sanitize";
 import { miseMutationSchema } from "../src/lib/mise-mutations";
 
@@ -74,16 +71,16 @@ test("rejects commercial plan changes from unit settings payloads", () => {
     type: "update_unit_settings",
     organization: {
       id: "00000000-0000-4000-8000-000000000001",
-      name: "Pizza e Cia",
+      name: "Casa Aurora",
       planCode: "operation",
       planPrice: 89.9,
     },
     unit: {
       id: "00000000-0000-4000-8000-000000000101",
       organizationId: "00000000-0000-4000-8000-000000000001",
-      name: "Pizza e Cia Ponta Verde",
-      city: "Maceio",
-      neighborhood: "Ponta Verde",
+      name: "Casa Aurora Centro",
+      city: "Cidade demonstrativa",
+      neighborhood: "Centro",
       fiscalEnabled: true,
     },
   });

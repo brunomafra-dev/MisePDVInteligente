@@ -93,6 +93,7 @@ Imagem de preview disponível no projeto: [`public/mise-preview.png`](public/mis
 - Ficha técnica e cálculo de CMV.
 - Site público de delivery.
 - Autenticação com Supabase.
+- Acesso por cargo para dono, gerente, caixa, cozinha e estoque.
 - Controle de planos e módulos opcionais.
 - Páginas públicas de suporte, termos, privacidade, cookies e LGPD.
 - Providers preparados para WhatsApp, Mercado Pago e NFC-e.
@@ -101,7 +102,7 @@ Imagem de preview disponível no projeto: [`public/mise-preview.png`](public/mis
 ## Roadmap
 
 - Adicionar screenshots reais da operação em `docs/screenshots/`.
-- Evoluir autenticação multiempresa e papéis por unidade.
+- Evoluir perfis por unidade para permissões personalizadas e multiunidade.
 - Trocar mocks por integrações reais conforme credenciais/API.
 - Refinar dashboard de margem, estoque, vendas e alertas.
 - Ampliar testes de fluxo operacional ponta a ponta.
@@ -167,6 +168,8 @@ npm run test:browser
 Arquivos de governanca e CI estao em `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, `.github/workflows/ci.yml`, `.github/workflows/codeql.yml` e `.github/dependabot.yml`.
 
 O diagnostico tecnico da sprint esta em [`docs/engineering-audit.md`](docs/engineering-audit.md).
+
+O plano de confiabilidade e escala esta em [`docs/scalability-roadmap.md`](docs/scalability-roadmap.md).
 
 ### Atividade do Supabase
 

@@ -36,16 +36,15 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
+import {
+  assignableRoles,
+  canAccessView as canAccessRoleView,
+  roleLabel,
+} from "@/lib/access-control";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { deliveryCatalogSections } from "@/features/delivery-proprio/catalog";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   buildPizzaItem,
   calculatePizzaPrice,
@@ -198,10 +197,7 @@ type PrintReceiptState = {
   issuedAt: string;
 };
 
-const SmallTableIcon = (({
-  className,
-  ...props
-}: React.SVGProps<SVGSVGElement>) => (
+const SmallTableIcon = (({ className, ...props }: React.SVGProps<SVGSVGElement>) => (
   <svg
     aria-hidden="true"
     className={className}
@@ -252,14 +248,6 @@ const whatsappStatusLabel: Record<Order["whatsappStatus"], string> = {
   queued: "na fila",
   sent: "enviado",
   failed: "falhou",
-};
-
-const roleLabel: Record<Role, string> = {
-  owner: "Dono/Admin",
-  manager: "Gerente",
-  cashier: "Caixa",
-  kitchen: "Cozinha",
-  stock: "Estoque",
 };
 
 const measureLabel: Record<UnitMeasure, string> = {
@@ -323,8 +311,7 @@ function getViewHeader(view: View): ViewHeaderContent {
         { label: "Mesas abertas", variant: "warning" },
       ],
       title: "Atendimento e lancamentos",
-      description:
-        "Venda rapido no balcao/bancada e continue comandas de mesas ja abertas.",
+      description: "Venda rapido no balcao/bancada e continue comandas de mesas ja abertas.",
     },
     tables: {
       badges: [
@@ -350,8 +337,7 @@ function getViewHeader(view: View): ViewHeaderContent {
         { label: "Tempo real", variant: "neutral" },
       ],
       title: "Cozinha",
-      description:
-        "Priorize fila, preparo e pedidos prontos sem misturar com caixa ou cadastro.",
+      description: "Priorize fila, preparo e pedidos prontos sem misturar com caixa ou cadastro.",
     },
     catalog: {
       badges: [
@@ -368,8 +354,7 @@ function getViewHeader(view: View): ViewHeaderContent {
         { label: "Validade", variant: "warning" },
       ],
       title: "Estoque",
-      description:
-        "Receba insumos, registre baixas, perdas e acompanhe posicao de estoque.",
+      description: "Receba insumos, registre baixas, perdas e acompanhe posicao de estoque.",
     },
     reports: {
       badges: [
@@ -377,8 +362,7 @@ function getViewHeader(view: View): ViewHeaderContent {
         { label: "Caixa", variant: "neutral" },
       ],
       title: "Relatorios do turno",
-      description:
-        "Veja vendas, caixa e indicadores operacionais disponiveis para o plano atual.",
+      description: "Veja vendas, caixa e indicadores operacionais disponiveis para o plano atual.",
     },
     admin: {
       badges: [
@@ -395,8 +379,7 @@ function getViewHeader(view: View): ViewHeaderContent {
         { label: "Add-ons", variant: "info" },
       ],
       title: "Integracoes assistidas",
-      description:
-        "Area interna para modulos fiscais, marketplaces e WhatsApp quando contratados.",
+      description: "Area interna para modulos fiscais, marketplaces e WhatsApp quando contratados.",
     },
   };
 
@@ -418,7 +401,7 @@ function hasDeliveryAccess(organization: Pick<Organization, "planCode" | "enable
 }
 
 function canHandleDelivery(role: Role | undefined) {
-  return !role || role === "owner" || role === "manager" || role === "cashier";
+  return !role || role === "owner" || role === "manager";
 }
 
 function canAccessView(
@@ -441,17 +424,7 @@ function canAccessView(
     if (!featureEnabled) return false;
   }
 
-  if (!role || role === "owner" || role === "manager") return true;
-
-  const access: Record<Role, View[]> = {
-    owner: navItems.map((item) => item.id),
-    manager: navItems.map((item) => item.id),
-    cashier: ["overview", "service", "tables", "delivery", "reports"],
-    kitchen: ["kitchen"],
-    stock: ["stock", "catalog", "reports"],
-  };
-
-  return access[role].includes(view);
+  return role ? canAccessRoleView(role, view) : true;
 }
 
 function defaultViewForRole(role: Role | undefined, planCode: PlanCode): View {
@@ -518,8 +491,7 @@ function playDeliveryNotificationSound() {
       typeof globalThis & {
         webkitAudioContext?: typeof AudioContext;
       };
-    const AudioContextCtor =
-      window.AudioContext ?? (window as AudioWindow).webkitAudioContext;
+    const AudioContextCtor = window.AudioContext ?? (window as AudioWindow).webkitAudioContext;
 
     if (!AudioContextCtor) return;
 
@@ -546,10 +518,7 @@ function playDeliveryNotificationSound() {
   }
 }
 
-function deductLotsByMovements(
-  lots: InventoryLot[],
-  movements: InventoryMovement[],
-) {
+function deductLotsByMovements(lots: InventoryLot[], movements: InventoryMovement[]) {
   const nextLots = cloneData(lots);
 
   for (const movement of movements) {
@@ -589,24 +558,18 @@ export function MiseApp({
     defaultViewForRole(currentUser?.role, initialData.organization.planCode),
   );
   const [stockDialog, setStockDialog] = useState<StockDialog>(null);
-  const [organization, setOrganization] = useState(() =>
-    cloneData(initialData.organization),
-  );
+  const [organization, setOrganization] = useState(() => cloneData(initialData.organization));
   const [unit, setUnit] = useState(() => cloneData(initialData.unit));
-  const [customers, setCustomers] = useState<Customer[]>(() =>
-    cloneData(initialData.customers),
-  );
+  const [customers, setCustomers] = useState<Customer[]>(() => cloneData(initialData.customers));
   const [users, setUsers] = useState(() => cloneData(initialData.users));
-  const [ingredients, setIngredients] = useState(() =>
-    cloneData(initialData.ingredients),
-  );
+  const [ingredients, setIngredients] = useState(() => cloneData(initialData.ingredients));
   const [orders, setOrders] = useState(() => cloneData(initialData.orders));
-  const [deliveryDetails, setDeliveryDetails] = useState<DeliveryOrderDetail[]>(
-    () => cloneData(initialData.deliveryDetails),
+  const [deliveryDetails, setDeliveryDetails] = useState<DeliveryOrderDetail[]>(() =>
+    cloneData(initialData.deliveryDetails),
   );
-  const [deliveryAvailability, setDeliveryAvailability] = useState<
-    DeliveryCatalogAvailability[]
-  >(() => cloneData(initialData.deliveryAvailability));
+  const [deliveryAvailability, setDeliveryAvailability] = useState<DeliveryCatalogAvailability[]>(
+    () => cloneData(initialData.deliveryAvailability),
+  );
   const [lots, setLots] = useState(() => cloneData(initialData.lots));
   const [movements, setMovements] = useState(() => cloneData(initialData.movements));
   const [products, setProducts] = useState(() => cloneData(initialData.products));
@@ -618,22 +581,18 @@ export function MiseApp({
   );
   const [composer, setComposer] = useState<ComposerState | null>(null);
   const [printReceipt, setPrintReceipt] = useState<PrintReceiptState | null>(null);
-  const [dismissedDeliveryAlertIds, setDismissedDeliveryAlertIds] = useState<string[]>(
-    [],
-  );
+  const [dismissedDeliveryAlertIds, setDismissedDeliveryAlertIds] = useState<string[]>([]);
   const knownDeliveryOrderIdsRef = useRef<Set<string>>(
     new Set(
       initialData.orders
         .filter(
-          (order) =>
-            order.channel === "delivery" &&
-            !["paid", "cancelled"].includes(order.status),
+          (order) => order.channel === "delivery" && !["paid", "cancelled"].includes(order.status),
         )
         .map((order) => order.id),
     ),
   );
   const [activity, setActivity] = useState<string[]>([
-    "Mise iniciado com Pizza e Cia em Ponta Verde",
+    `Mise iniciado na unidade ${initialData.unit.name}`,
     "Caixa aberto com R$ 150,00 de fundo",
   ]);
   useEffect(() => {
@@ -668,29 +627,22 @@ export function MiseApp({
           cache: "no-store",
           headers: { Authorization: `Bearer ${accessToken}` },
         });
-        const result = (await response.json().catch(() => null)) as
-          | { data?: MiseData }
-          | null;
+        const result = (await response.json().catch(() => null)) as { data?: MiseData } | null;
 
         if (!response.ok || !result?.data || cancelled) return;
 
         const next = result.data;
         const liveDeliveryOrders = next.orders.filter(
-          (order) =>
-            order.channel === "delivery" &&
-            !["paid", "cancelled"].includes(order.status),
+          (order) => order.channel === "delivery" && !["paid", "cancelled"].includes(order.status),
         );
         const knownOrderIds = knownDeliveryOrderIdsRef.current;
         const newPendingOrder = liveDeliveryOrders.find(
-          (order) =>
-            order.status === "pending_confirmation" && !knownOrderIds.has(order.id),
+          (order) => order.status === "pending_confirmation" && !knownOrderIds.has(order.id),
         );
         const canNotifyDelivery =
           hasDeliveryAccess(next.organization) && canHandleDelivery(currentUser?.role);
 
-        knownDeliveryOrderIdsRef.current = new Set(
-          liveDeliveryOrders.map((order) => order.id),
-        );
+        knownDeliveryOrderIdsRef.current = new Set(liveDeliveryOrders.map((order) => order.id));
 
         if (canNotifyDelivery && newPendingOrder) {
           playDeliveryNotificationSound();
@@ -760,10 +712,7 @@ export function MiseApp({
   );
   const activePlan = getPlanByCode(organization.planCode);
   const availableNavItems = useMemo(
-    () =>
-      navItems.filter((item) =>
-        canAccessView(currentUser?.role, item.id, organization),
-      ),
+    () => navItems.filter((item) => canAccessView(currentUser?.role, item.id, organization)),
     [currentUser?.role, organization],
   );
   const visibleView = canAccessView(currentUser?.role, activeView, organization)
@@ -778,16 +727,12 @@ export function MiseApp({
     () =>
       data.products
         .filter((product) => product.active)
-        .map((product) =>
-          calculateRecipeCost(product, data.ingredients, data.recipe),
-        ),
+        .map((product) => calculateRecipeCost(product, data.ingredients, data.recipe)),
     [data.ingredients, data.products, data.recipe],
   );
   const kitchenCounts = useMemo(() => calculateKitchenCounts(orders), [orders]);
   const paidOrders = orders.filter((order) => order.status === "paid");
-  const openOrders = orders.filter(
-    (order) => !["paid", "cancelled"].includes(order.status),
-  );
+  const openOrders = orders.filter((order) => !["paid", "cancelled"].includes(order.status));
   const paidTotal = paidOrders.reduce(
     (sum, order) => sum + calculateOrderTotals(order, data.products).paid,
     0,
@@ -811,8 +756,7 @@ export function MiseApp({
   const pendingDeliveryOrders = useMemo(
     () =>
       orders.filter(
-        (order) =>
-          order.channel === "delivery" && order.status === "pending_confirmation",
+        (order) => order.channel === "delivery" && order.status === "pending_confirmation",
       ),
     [orders],
   );
@@ -926,9 +870,9 @@ export function MiseApp({
         ? "delivery"
         : channel === "counter"
           ? "service"
-        : options.existingOrderId
-          ? "service"
-          : "tables",
+          : options.existingOrderId
+            ? "service"
+            : "tables",
     );
     setComposer({
       channel,
@@ -936,11 +880,10 @@ export function MiseApp({
       tableId:
         options.tableId ??
         (channel === "table"
-          ? data.tables.find((table) => table.status === "free")?.id ?? ""
+          ? (data.tables.find((table) => table.status === "free")?.id ?? "")
           : ""),
       customerId:
-        options.customerId ??
-        (channel === "delivery" ? data.customers[0]?.id ?? "" : ""),
+        options.customerId ?? (channel === "delivery" ? (data.customers[0]?.id ?? "") : ""),
       items: { ...emptyComposerItems },
       notes: { ...emptyComposerNotes },
       customItems: [],
@@ -971,9 +914,7 @@ export function MiseApp({
 
   function updateComposerNote(productId: string, note: string) {
     setComposer((current) =>
-      current
-        ? { ...current, notes: { ...current.notes, [productId]: note } }
-        : current,
+      current ? { ...current, notes: { ...current.notes, [productId]: note } } : current,
     );
   }
 
@@ -1018,9 +959,7 @@ export function MiseApp({
       const selected = current.pizzaBuilder.toppingIds.includes(toppingId);
       const topping = getPizzaTopping(toppingId);
       let toppingIds = selected
-        ? current.pizzaBuilder.toppingIds.filter(
-            (candidate) => candidate !== toppingId,
-          )
+        ? current.pizzaBuilder.toppingIds.filter((candidate) => candidate !== toppingId)
         : [...current.pizzaBuilder.toppingIds, toppingId];
 
       if (!selected && topping?.type === "borda") {
@@ -1114,18 +1053,13 @@ export function MiseApp({
       return;
     }
 
-    if (
-      composer.channel === "delivery" &&
-      !hasDeliveryAccess(organization)
-    ) {
+    if (composer.channel === "delivery" && !hasDeliveryAccess(organization)) {
       log("Delivery proprio faz parte do plano Operacao ou modulo adicional");
       return;
     }
 
     if (composer.existingOrderId) {
-      const existingOrder = orders.find(
-        (order) => order.id === composer.existingOrderId,
-      );
+      const existingOrder = orders.find((order) => order.id === composer.existingOrderId);
 
       if (!existingOrder) {
         log("Pedido em atendimento nao encontrado");
@@ -1163,11 +1097,9 @@ export function MiseApp({
       const targetLabel =
         existingOrder.channel === "counter"
           ? `bancada do pedido ${existingOrder.code}`
-          : data.tables.find((table) => table.id === existingOrder.tableId)?.label ??
-            `mesa do pedido ${existingOrder.code}`;
-      log(
-        `${selectedItems.length} item(ns) lancados na ${targetLabel}`,
-      );
+          : (data.tables.find((table) => table.id === existingOrder.tableId)?.label ??
+            `mesa do pedido ${existingOrder.code}`);
+      log(`${selectedItems.length} item(ns) lancados na ${targetLabel}`);
       void persistMutation({
         type: "append_order_items",
         orderId: existingOrder.id,
@@ -1187,8 +1119,7 @@ export function MiseApp({
       status: "new",
       openedAt: timestamp(),
       tableId: composer.channel === "table" ? composer.tableId : undefined,
-      customerId:
-        composer.channel === "delivery" ? composer.customerId : undefined,
+      customerId: composer.channel === "delivery" ? composer.customerId : undefined,
       items: selectedItems,
       deliveryFee: Math.max(0, Number(composer.deliveryFee) || 0),
       discount: Math.max(0, Number(composer.discount) || 0),
@@ -1205,9 +1136,7 @@ export function MiseApp({
     setOrders((current) => [order, ...current]);
     if (order.channel === "table" && order.tableId) {
       setTables((current) =>
-        current.map((table) =>
-          table.id === order.tableId ? { ...table, status: "open" } : table,
-        ),
+        current.map((table) => (table.id === order.tableId ? { ...table, status: "open" } : table)),
       );
     }
     setMovements((current) => [...stockMovements, ...current]);
@@ -1232,11 +1161,7 @@ export function MiseApp({
     if (!order) return;
 
     setOrders((current) =>
-      current.map((order) =>
-        order.id === orderId
-          ? { ...order, status }
-          : order,
-      ),
+      current.map((order) => (order.id === orderId ? { ...order, status } : order)),
     );
     log(options.logMessage ?? `Pedido ${order.code} mudou para ${statusLabel[status]}`);
     void persistMutation({
@@ -1315,9 +1240,7 @@ export function MiseApp({
 
     if (order?.tableId) {
       setTables((current) =>
-        current.map((table) =>
-          table.id === order.tableId ? { ...table, status: "free" } : table,
-        ),
+        current.map((table) => (table.id === order.tableId ? { ...table, status: "free" } : table)),
       );
     }
 
@@ -1368,9 +1291,7 @@ export function MiseApp({
 
     if (order?.tableId) {
       setTables((current) =>
-        current.map((table) =>
-          table.id === order.tableId ? { ...table, status: "free" } : table,
-        ),
+        current.map((table) => (table.id === order.tableId ? { ...table, status: "free" } : table)),
       );
     }
 
@@ -1433,22 +1354,20 @@ export function MiseApp({
         },
       }),
     });
-    const result = (await response.json().catch(() => null)) as
-      | { status?: Order["whatsappStatus"]; provider?: string; error?: string }
-      | null;
+    const result = (await response.json().catch(() => null)) as {
+      status?: Order["whatsappStatus"];
+      provider?: string;
+      error?: string;
+    } | null;
     const nextStatus =
       response.ok &&
-      (result?.status === "sent" ||
-        result?.status === "queued" ||
-        result?.status === "failed")
+      (result?.status === "sent" || result?.status === "queued" || result?.status === "failed")
         ? result.status
         : "failed";
 
     setOrders((current) =>
       current.map((candidate) =>
-        candidate.id === orderId
-          ? { ...candidate, whatsappStatus: nextStatus }
-          : candidate,
+        candidate.id === orderId ? { ...candidate, whatsappStatus: nextStatus } : candidate,
       ),
     );
     log(
@@ -1494,9 +1413,7 @@ export function MiseApp({
 
     const quantity = Math.max(0, Number(form.quantity) || 0);
     const product = products.find((candidate) => candidate.id === form.productId);
-    const ingredient = data.ingredients.find(
-      (candidate) => candidate.id === form.ingredientId,
-    );
+    const ingredient = data.ingredients.find((candidate) => candidate.id === form.ingredientId);
 
     if (!product || !ingredient || quantity <= 0) {
       log("Selecione produto, insumo e quantidade para a ficha tecnica");
@@ -1601,9 +1518,7 @@ export function MiseApp({
 
   function adjustStock(form: StockAdjustmentForm) {
     const createdAt = timestamp();
-    const ingredient = data.ingredients.find(
-      (candidate) => candidate.id === form.ingredientId,
-    );
+    const ingredient = data.ingredients.find((candidate) => candidate.id === form.ingredientId);
     const rawQuantity = Math.max(0, Number(form.quantity) || 0);
 
     if (!ingredient || rawQuantity <= 0) {
@@ -1685,9 +1600,7 @@ export function MiseApp({
   }
 
   function toggleDeliveryItemAvailability(itemId: string, available: boolean) {
-    const existing = deliveryAvailability.find(
-      (candidate) => candidate.itemId === itemId,
-    );
+    const existing = deliveryAvailability.find((candidate) => candidate.itemId === itemId);
     const availability: DeliveryCatalogAvailability = {
       id: existing?.id ?? createId(),
       unitId: data.unit.id,
@@ -1700,9 +1613,7 @@ export function MiseApp({
       const found = current.some((candidate) => candidate.itemId === itemId);
 
       return found
-        ? current.map((candidate) =>
-            candidate.itemId === itemId ? availability : candidate,
-          )
+        ? current.map((candidate) => (candidate.itemId === itemId ? availability : candidate))
         : [availability, ...current];
     });
     log(`${itemId} marcado como ${available ? "disponivel" : "em falta"} no delivery`);
@@ -1715,249 +1626,243 @@ export function MiseApp({
   return (
     <>
       <div className="mise-screen min-h-screen bg-background text-foreground">
-      {deliveryAlert && canReceiveDeliveryAlerts ? (
-        <DeliveryNewOrderToast
-          alert={deliveryAlert}
-          pendingCount={pendingDeliveryOrders.length}
-          onClose={() => {
-            setDismissedDeliveryAlertIds((current) => [
-              ...current.filter((id) => id !== deliveryAlert.orderId),
-              deliveryAlert.orderId,
-            ]);
-          }}
-          onOpenDelivery={() => {
-            setDismissedDeliveryAlertIds((current) => [
-              ...current.filter((id) => id !== deliveryAlert.orderId),
-              deliveryAlert.orderId,
-            ]);
-            changeView("delivery");
-          }}
-        />
-      ) : null}
-      <div className="mx-auto flex min-h-screen w-full max-w-[1440px] flex-col lg:flex-row">
-        <aside className="border-b border-border bg-sidebar px-4 py-4 lg:min-h-screen lg:w-64 lg:border-b-0 lg:border-r">
-          <div className="flex items-center gap-3">
-            <EstablishmentMark logoUrl={organization.logoUrl} name={organization.name} />
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold">{organization.name}</p>
-              <p className="text-xs text-muted-foreground">
-                Mise PDV Inteligente
-              </p>
-              <p className="text-[11px] text-muted-foreground">
-                Operação inteligente para restaurantes
-              </p>
-              <p className="text-xs font-medium text-primary">{activePlan.name}</p>
-            </div>
-          </div>
-          <nav className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-1">
-            {availableNavItems.map((item) => {
-              const Icon = item.icon;
-
-              return (
-                <Button
-                  key={item.id}
-                  variant={visibleView === item.id ? "secondary" : "ghost"}
-                  className="justify-start"
-                  onClick={() => changeView(item.id)}
-                >
-                  <Icon />
-                  <span>{item.label}</span>
-                </Button>
-              );
-            })}
-          </nav>
-          <div className="mt-6 hidden rounded-lg border border-border bg-muted/30 p-4 lg:block">
-            <p className="text-xs font-medium uppercase text-muted-foreground">
-              Unidade piloto
-            </p>
-            <p className="mt-2 text-sm font-semibold">{data.unit.name}</p>
-            <p className="text-sm text-muted-foreground">
-              {data.unit.neighborhood}, {data.unit.city}
-            </p>
-          </div>
-        </aside>
-
-        <main className="flex-1 px-4 py-5 sm:px-6 lg:px-8">
-          <header className="flex flex-col gap-4 border-b border-border pb-5 xl:flex-row xl:items-center xl:justify-between">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                {headerContent.badges.map((badge) => (
-                  <Badge key={badge.label} variant={badge.variant}>
-                    {badge.label}
-                  </Badge>
-                ))}
-                <Badge variant={dataSource?.source === "supabase" ? "success" : "neutral"}>
-                  {dataSource?.source === "supabase" ? "Supabase" : "Demo"}
-                </Badge>
+        {deliveryAlert && canReceiveDeliveryAlerts ? (
+          <DeliveryNewOrderToast
+            alert={deliveryAlert}
+            pendingCount={pendingDeliveryOrders.length}
+            onClose={() => {
+              setDismissedDeliveryAlertIds((current) => [
+                ...current.filter((id) => id !== deliveryAlert.orderId),
+                deliveryAlert.orderId,
+              ]);
+            }}
+            onOpenDelivery={() => {
+              setDismissedDeliveryAlertIds((current) => [
+                ...current.filter((id) => id !== deliveryAlert.orderId),
+                deliveryAlert.orderId,
+              ]);
+              changeView("delivery");
+            }}
+          />
+        ) : null}
+        <div className="mx-auto flex min-h-screen w-full max-w-[1440px] flex-col lg:flex-row">
+          <aside className="border-b border-border bg-sidebar px-4 py-4 lg:min-h-screen lg:w-64 lg:border-b-0 lg:border-r">
+            <div className="flex items-center gap-3">
+              <EstablishmentMark logoUrl={organization.logoUrl} name={organization.name} />
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold">{organization.name}</p>
+                <p className="text-xs text-muted-foreground">Mise PDV Inteligente</p>
+                <p className="text-[11px] text-muted-foreground">
+                  Operação inteligente para restaurantes
+                </p>
+                <p className="text-xs font-medium text-primary">{activePlan.name}</p>
               </div>
-              <h1 className="mt-3 text-2xl font-semibold tracking-tight sm:text-3xl">
-                {headerContent.title}
-              </h1>
-              <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">
-                {headerContent.description}
+            </div>
+            <nav className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-1">
+              {availableNavItems.map((item) => {
+                const Icon = item.icon;
+
+                return (
+                  <Button
+                    key={item.id}
+                    variant={visibleView === item.id ? "secondary" : "ghost"}
+                    className="justify-start"
+                    onClick={() => changeView(item.id)}
+                  >
+                    <Icon />
+                    <span>{item.label}</span>
+                  </Button>
+                );
+              })}
+            </nav>
+            <div className="mt-6 hidden rounded-lg border border-border bg-muted/30 p-4 lg:block">
+              <p className="text-xs font-medium uppercase text-muted-foreground">Unidade piloto</p>
+              <p className="mt-2 text-sm font-semibold">{data.unit.name}</p>
+              <p className="text-sm text-muted-foreground">
+                {data.unit.neighborhood}, {data.unit.city}
               </p>
             </div>
-            <div className="space-y-3 xl:text-right">
-              {currentUser && (
-                <div className="flex flex-wrap items-center gap-2 xl:justify-end">
-                  <Badge variant="neutral">{currentUser.name}</Badge>
-                  <Badge variant="info">{roleLabel[currentUser.role]}</Badge>
-                  {onLogout && (
-                    <Button size="sm" variant="ghost" onClick={onLogout}>
-                      Sair
+          </aside>
+
+          <main className="flex-1 px-4 py-5 sm:px-6 lg:px-8">
+            <header className="flex flex-col gap-4 border-b border-border pb-5 xl:flex-row xl:items-center xl:justify-between">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {headerContent.badges.map((badge) => (
+                    <Badge key={badge.label} variant={badge.variant}>
+                      {badge.label}
+                    </Badge>
+                  ))}
+                  <Badge variant={dataSource?.source === "supabase" ? "success" : "neutral"}>
+                    {dataSource?.source === "supabase" ? "Supabase" : "Demo"}
+                  </Badge>
+                </div>
+                <h1 className="mt-3 text-2xl font-semibold tracking-tight sm:text-3xl">
+                  {headerContent.title}
+                </h1>
+                <p className="mt-2 max-w-3xl text-sm leading-6 text-muted-foreground">
+                  {headerContent.description}
+                </p>
+              </div>
+              <div className="space-y-3 xl:text-right">
+                {currentUser && (
+                  <div className="flex flex-wrap items-center gap-2 xl:justify-end">
+                    <Badge variant="neutral">{currentUser.name}</Badge>
+                    <Badge variant="info">{roleLabel[currentUser.role]}</Badge>
+                    {onLogout && (
+                      <Button size="sm" variant="ghost" onClick={onLogout}>
+                        Sair
+                      </Button>
+                    )}
+                  </div>
+                )}
+                <div className="grid grid-cols-2 gap-2 sm:flex">
+                  {canAccessView(currentUser?.role, "service", organization) && (
+                    <Button onClick={() => openComposer("counter")}>
+                      <Store />
+                      Bancada
+                    </Button>
+                  )}
+                  {canAccessView(currentUser?.role, "service", organization) && (
+                    <Button variant="secondary" onClick={() => changeView("service")}>
+                      <ShoppingCart />
+                      Atendimento
+                    </Button>
+                  )}
+                  {canAccessView(currentUser?.role, "tables", organization) && (
+                    <Button variant="outline" onClick={() => changeView("tables")}>
+                      <SmallTableIcon />
+                      Mesas
+                    </Button>
+                  )}
+                  {canAccessView(currentUser?.role, "delivery", organization) && (
+                    <Button variant="outline" onClick={() => changeView("delivery")}>
+                      <Truck />
+                      Delivery
                     </Button>
                   )}
                 </div>
-              )}
-              <div className="grid grid-cols-2 gap-2 sm:flex">
-                {canAccessView(currentUser?.role, "service", organization) && (
-                  <Button onClick={() => openComposer("counter")}>
-                    <Store />
-                    Bancada
-                  </Button>
-                )}
-                {canAccessView(currentUser?.role, "service", organization) && (
-                  <Button variant="secondary" onClick={() => changeView("service")}>
-                    <ShoppingCart />
-                    Atendimento
-                  </Button>
-                )}
-                {canAccessView(currentUser?.role, "tables", organization) && (
-                  <Button variant="outline" onClick={() => changeView("tables")}>
-                    <SmallTableIcon />
-                    Mesas
-                  </Button>
-                )}
-                {canAccessView(currentUser?.role, "delivery", organization) && (
-                  <Button variant="outline" onClick={() => changeView("delivery")}>
-                    <Truck />
-                    Delivery
-                  </Button>
-                )}
               </div>
-            </div>
-          </header>
+            </header>
 
-          {composer && (
-            <OrderComposer
-              composer={composer}
-              data={data}
-              onPatch={patchComposer}
-              onChangeItem={updateComposerItem}
-              onChangeNote={updateComposerNote}
-              onPatchPizzaBuilder={patchPizzaBuilder}
-              onTogglePizzaFlavor={togglePizzaFlavor}
-              onTogglePizzaTopping={togglePizzaTopping}
-              onAddPizza={addPizzaToComposer}
-              onRemoveCustomItem={removeCustomItem}
-              onClose={() => setComposer(null)}
-              onSubmit={submitComposer}
-            />
-          )}
+            {composer && (
+              <OrderComposer
+                composer={composer}
+                data={data}
+                onPatch={patchComposer}
+                onChangeItem={updateComposerItem}
+                onChangeNote={updateComposerNote}
+                onPatchPizzaBuilder={patchPizzaBuilder}
+                onTogglePizzaFlavor={togglePizzaFlavor}
+                onTogglePizzaTopping={togglePizzaTopping}
+                onAddPizza={addPizzaToComposer}
+                onRemoveCustomItem={removeCustomItem}
+                onClose={() => setComposer(null)}
+                onSubmit={submitComposer}
+              />
+            )}
 
-          {visibleView === "overview" && (
-            <OverviewView
-              openOrders={openOrders.length}
-              projectedTotal={projectedTotal}
-              paidTotal={paidTotal}
-              cmv={cmv}
-              riskLots={riskLots.length}
-              kitchenCounts={kitchenCounts}
-              activity={activity}
-              closing={closing}
-              cashStatus={cashSession.status}
-              onCloseCash={closeCash}
-            />
-          )}
-          {visibleView === "service" && (
-            <ServiceView
-              orders={orders}
-              data={data}
-              onNewCounter={() => openComposer("counter")}
-              onAddItems={(order) =>
-                openComposer(order.channel, {
-                  existingOrderId: order.id,
-                  tableId: order.tableId,
-                })
-              }
-              onGenerateBill={generateBill}
-              onFinalize={finalizeOrder}
-            />
-          )}
-          {visibleView === "tables" && (
-            <TablesView
-              orders={orders}
-              data={data}
-              onNewCounter={() => openComposer("counter")}
-              onOpenTable={(tableId) => openComposer("table", { tableId })}
-              onAddItems={(order) =>
-                openComposer("table", {
-                  existingOrderId: order.id,
-                  tableId: order.tableId,
-                })
-              }
-              onGenerateBill={generateBill}
-              onFinalize={finalizeOrder}
-            />
-          )}
-          {visibleView === "delivery" && (
-            <DeliveryView
-              orders={orders}
-              data={data}
-              onNewDelivery={() => openComposer("delivery")}
-              onAdvance={advanceOrder}
-              onConfirm={confirmDeliveryOrder}
-              onCancel={cancelOrder}
-              onToggleAvailability={toggleDeliveryItemAvailability}
-              onPay={payOrder}
-              onPrintReceipt={generateBill}
-              onSendWhatsApp={sendWhatsApp}
-            />
-          )}
-          {visibleView === "kitchen" && (
-            <KitchenView orders={orders} data={data} onAdvance={advanceOrder} />
-          )}
-          {visibleView === "catalog" && (
-            <CatalogView
-              data={data}
-              onAddProduct={addProduct}
-              onAddIngredient={addIngredient}
-              onAddRecipeItem={addRecipeItem}
-              onAddTable={addTable}
-            />
-          )}
-          {visibleView === "stock" && (
-            <StockView
-              positions={stockPositions}
-              lots={lots}
-              data={data}
-              dialog={stockDialog}
-              onOpenDialog={setStockDialog}
-              onAdjustStock={adjustStock}
-            />
-          )}
-          {visibleView === "reports" && (
-            <ReportsView
-              recipeCosts={recipeCosts}
-              closing={closing}
-              movements={movements}
-              data={data}
-              cmv={cmv}
-            />
-          )}
-          {visibleView === "admin" && (
-            <AdminView
-              currentUser={currentUser}
-              data={data}
-              onCreateUser={createUserProfile}
-              onUpdateUnitSettings={updateUnitSettings}
-            />
-          )}
-          {visibleView === "integrations" && (
-            <IntegrationsView data={data} orders={orders} />
-          )}
-        </main>
-      </div>
+            {visibleView === "overview" && (
+              <OverviewView
+                openOrders={openOrders.length}
+                projectedTotal={projectedTotal}
+                paidTotal={paidTotal}
+                cmv={cmv}
+                riskLots={riskLots.length}
+                kitchenCounts={kitchenCounts}
+                activity={activity}
+                closing={closing}
+                cashStatus={cashSession.status}
+                onCloseCash={closeCash}
+              />
+            )}
+            {visibleView === "service" && (
+              <ServiceView
+                orders={orders}
+                data={data}
+                onNewCounter={() => openComposer("counter")}
+                onAddItems={(order) =>
+                  openComposer(order.channel, {
+                    existingOrderId: order.id,
+                    tableId: order.tableId,
+                  })
+                }
+                onGenerateBill={generateBill}
+                onFinalize={finalizeOrder}
+              />
+            )}
+            {visibleView === "tables" && (
+              <TablesView
+                orders={orders}
+                data={data}
+                onNewCounter={() => openComposer("counter")}
+                onOpenTable={(tableId) => openComposer("table", { tableId })}
+                onAddItems={(order) =>
+                  openComposer("table", {
+                    existingOrderId: order.id,
+                    tableId: order.tableId,
+                  })
+                }
+                onGenerateBill={generateBill}
+                onFinalize={finalizeOrder}
+              />
+            )}
+            {visibleView === "delivery" && (
+              <DeliveryView
+                orders={orders}
+                data={data}
+                onNewDelivery={() => openComposer("delivery")}
+                onAdvance={advanceOrder}
+                onConfirm={confirmDeliveryOrder}
+                onCancel={cancelOrder}
+                onToggleAvailability={toggleDeliveryItemAvailability}
+                onPay={payOrder}
+                onPrintReceipt={generateBill}
+                onSendWhatsApp={sendWhatsApp}
+              />
+            )}
+            {visibleView === "kitchen" && (
+              <KitchenView orders={orders} data={data} onAdvance={advanceOrder} />
+            )}
+            {visibleView === "catalog" && (
+              <CatalogView
+                data={data}
+                onAddProduct={addProduct}
+                onAddIngredient={addIngredient}
+                onAddRecipeItem={addRecipeItem}
+                onAddTable={addTable}
+              />
+            )}
+            {visibleView === "stock" && (
+              <StockView
+                positions={stockPositions}
+                lots={lots}
+                data={data}
+                dialog={stockDialog}
+                onOpenDialog={setStockDialog}
+                onAdjustStock={adjustStock}
+              />
+            )}
+            {visibleView === "reports" && (
+              <ReportsView
+                recipeCosts={recipeCosts}
+                closing={closing}
+                movements={movements}
+                data={data}
+                cmv={cmv}
+              />
+            )}
+            {visibleView === "admin" && (
+              <AdminView
+                currentUser={currentUser}
+                data={data}
+                onCreateUser={createUserProfile}
+                onUpdateUnitSettings={updateUnitSettings}
+              />
+            )}
+            {visibleView === "integrations" && <IntegrationsView data={data} orders={orders} />}
+          </main>
+        </div>
       </div>
       {printReceipt && printReceiptOrder ? (
         <NonFiscalReceiptPrint
@@ -1985,7 +1890,7 @@ function NonFiscalReceiptPrint({
   const detail = data.deliveryDetails.find((candidate) => candidate.orderId === order.id);
   const orderLabel =
     order.channel === "table"
-      ? table?.label ?? "Mesa"
+      ? (table?.label ?? "Mesa")
       : order.channel === "delivery"
         ? detail?.fulfillment === "pickup"
           ? "Retirada"
@@ -2133,13 +2038,7 @@ function NonFiscalReceiptPrint({
   );
 }
 
-function EstablishmentMark({
-  logoUrl,
-  name,
-}: {
-  logoUrl?: string;
-  name: string;
-}) {
+function EstablishmentMark({ logoUrl, name }: { logoUrl?: string; name: string }) {
   const [failed, setFailed] = useState(false);
 
   if (logoUrl && !failed) {
@@ -2290,10 +2189,7 @@ function OverviewView({
                   variant: "neutral" | "warning" | "success";
                 }>
               ).map(({ label, value, icon: Icon, variant }) => (
-                <div
-                  key={label}
-                  className="rounded-lg border border-border bg-muted/25 p-4"
-                >
+                <div key={label} className="rounded-lg border border-border bg-muted/25 p-4">
                   <div className="flex items-center justify-between">
                     <p className="text-sm text-muted-foreground">{label}</p>
                     <Icon className="size-4 text-muted-foreground" />
@@ -2436,12 +2332,7 @@ function OrderComposer({
             Lance itens, quantidades e destino antes de enviar para a cozinha.
           </CardDescription>
         </div>
-        <Button
-          size="icon"
-          variant="ghost"
-          onClick={onClose}
-          aria-label="Fechar lancamento"
-        >
+        <Button size="icon" variant="ghost" onClick={onClose} aria-label="Fechar lancamento">
           <X />
         </Button>
       </CardHeader>
@@ -2468,9 +2359,7 @@ function OrderComposer({
                   {data.tables.map((table) => (
                     <Button
                       key={table.id}
-                      variant={
-                        composer.tableId === table.id ? "secondary" : "outline"
-                      }
+                      variant={composer.tableId === table.id ? "secondary" : "outline"}
                       onClick={() => onPatch({ tableId: table.id })}
                     >
                       <SmallTableIcon />
@@ -2490,9 +2379,7 @@ function OrderComposer({
                   {data.customers.map((customer) => (
                     <Button
                       key={customer.id}
-                      variant={
-                        composer.customerId === customer.id ? "secondary" : "outline"
-                      }
+                      variant={composer.customerId === customer.id ? "secondary" : "outline"}
                       className="justify-start"
                       onClick={() => onPatch({ customerId: customer.id })}
                     >
@@ -2515,8 +2402,7 @@ function OrderComposer({
               <div>
                 <p className="text-sm font-medium">Monte sua pizza</p>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Escolha brotinho ou grande e ate 2 sabores. O preco usa o sabor de
-                  maior valor.
+                  Escolha brotinho ou grande e ate 2 sabores. O preco usa o sabor de maior valor.
                 </p>
               </div>
               <Badge variant="warning">
@@ -2526,19 +2412,13 @@ function OrderComposer({
 
             <div className="mt-4 grid gap-4">
               <div>
-                <p className="mb-2 text-xs font-medium uppercase text-muted-foreground">
-                  Tamanho
-                </p>
+                <p className="mb-2 text-xs font-medium uppercase text-muted-foreground">Tamanho</p>
                 <div className="grid gap-2 sm:grid-cols-3">
                   {pizzaSizes.map((size) => (
                     <Button
                       key={size.id}
-                      variant={
-                        composer.pizzaBuilder.sizeId === size.id ? "secondary" : "outline"
-                      }
-                      onClick={() =>
-                        onPatchPizzaBuilder({ sizeId: size.id as PizzaSizeId })
-                      }
+                      variant={composer.pizzaBuilder.sizeId === size.id ? "secondary" : "outline"}
+                      onClick={() => onPatchPizzaBuilder({ sizeId: size.id as PizzaSizeId })}
                     >
                       {size.label}
                       <span className="text-xs font-normal">{size.diameter}</span>
@@ -2549,20 +2429,15 @@ function OrderComposer({
 
               <div>
                 <div className="mb-2 flex items-center justify-between gap-3">
-                  <p className="text-xs font-medium uppercase text-muted-foreground">
-                    sabores
-                  </p>
+                  <p className="text-xs font-medium uppercase text-muted-foreground">sabores</p>
                   <Badge variant="neutral">
                     {composer.pizzaBuilder.flavorIds.length}/2 selecionados
                   </Badge>
                 </div>
                 <div className="grid gap-2 lg:grid-cols-2">
                   {pizzaFlavors.map((flavor) => {
-                    const selected = composer.pizzaBuilder.flavorIds.includes(
-                      flavor.id,
-                    );
-                    const limitReached =
-                      composer.pizzaBuilder.flavorIds.length >= 2 && !selected;
+                    const selected = composer.pizzaBuilder.flavorIds.includes(flavor.id);
+                    const limitReached = composer.pizzaBuilder.flavorIds.length >= 2 && !selected;
 
                     return (
                       <button
@@ -2597,9 +2472,7 @@ function OrderComposer({
                   </p>
                   <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                     {pizzaToppings.map((topping) => {
-                      const selected = composer.pizzaBuilder.toppingIds.includes(
-                        topping.id,
-                      );
+                      const selected = composer.pizzaBuilder.toppingIds.includes(topping.id);
 
                       return (
                         <Button
@@ -2654,10 +2527,7 @@ function OrderComposer({
                 const quantity = composer.items[product.id] ?? 0;
 
                 return (
-                  <div
-                    key={product.id}
-                    className="rounded-lg border border-border bg-muted/20 p-4"
-                  >
+                  <div key={product.id} className="rounded-lg border border-border bg-muted/20 p-4">
                     <div className="flex items-start justify-between gap-4">
                       <div>
                         <p className="font-medium">{product.name}</p>
@@ -2693,9 +2563,7 @@ function OrderComposer({
                         className="mt-3 h-10 w-full rounded-md border border-border bg-background px-3 text-sm outline-none ring-ring transition focus:ring-2"
                         placeholder="Observacao do item"
                         value={composer.notes[product.id] ?? ""}
-                        onChange={(event) =>
-                          onChangeNote(product.id, event.target.value)
-                        }
+                        onChange={(event) => onChangeNote(product.id, event.target.value)}
                       />
                     )}
                   </div>
@@ -2716,9 +2584,7 @@ function OrderComposer({
             <div className="mt-5 space-y-3">
               <div className="space-y-2">
                 {selectedCatalogItems.map(([productId, quantity]) => {
-                  const product = data.products.find(
-                    (candidate) => candidate.id === productId,
-                  );
+                  const product = data.products.find((candidate) => candidate.id === productId);
 
                   return (
                     <Row
@@ -2734,11 +2600,11 @@ function OrderComposer({
                     className="flex items-start justify-between gap-3 rounded-md border border-border bg-background p-3 text-sm"
                   >
                     <div>
-                      <p className="font-medium">{item.quantity}x {item.name}</p>
+                      <p className="font-medium">
+                        {item.quantity}x {item.name}
+                      </p>
                       {item.notes && (
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {item.notes}
-                        </p>
+                        <p className="mt-1 text-xs text-muted-foreground">{item.notes}</p>
                       )}
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
@@ -2857,14 +2723,10 @@ function ServiceView({
   onFinalize: (orderId: string) => void;
 }) {
   const counterOrders = orders.filter(
-    (order) =>
-      order.channel === "counter" &&
-      !["paid", "cancelled"].includes(order.status),
+    (order) => order.channel === "counter" && !["paid", "cancelled"].includes(order.status),
   );
   const tableOrders = orders.filter(
-    (order) =>
-      order.channel === "table" &&
-      !["paid", "cancelled"].includes(order.status),
+    (order) => order.channel === "table" && !["paid", "cancelled"].includes(order.status),
   );
   const serviceOrders = [...counterOrders, ...tableOrders];
 
@@ -2888,8 +2750,7 @@ function ServiceView({
           label="Total em atendimento"
           value={formatCurrency(
             serviceOrders.reduce(
-              (sum, order) =>
-                sum + calculateOrderTotals(order, data.products).total,
+              (sum, order) => sum + calculateOrderTotals(order, data.products).total,
               0,
             ),
           )}
@@ -3088,9 +2949,7 @@ function TablesView({
   onFinalize: (orderId: string) => void;
 }) {
   const activeTableOrders = orders.filter(
-    (order) =>
-      order.channel === "table" &&
-      !["paid", "cancelled"].includes(order.status),
+    (order) => order.channel === "table" && !["paid", "cancelled"].includes(order.status),
   );
 
   return (
@@ -3111,12 +2970,8 @@ function TablesView({
       </Card>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {data.tables.map((table) => {
-          const activeOrder = activeTableOrders.find(
-            (order) => order.tableId === table.id,
-          );
-          const totals = activeOrder
-            ? calculateOrderTotals(activeOrder, data.products)
-            : null;
+          const activeOrder = activeTableOrders.find((order) => order.tableId === table.id);
+          const totals = activeOrder ? calculateOrderTotals(activeOrder, data.products) : null;
           const isAvailable = !activeOrder && table.status !== "closing";
 
           return (
@@ -3125,26 +2980,19 @@ function TablesView({
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <p className="text-lg font-semibold">{table.label}</p>
-                    <p className="text-sm text-muted-foreground">
-                      {table.seats} lugares
-                    </p>
+                    <p className="text-sm text-muted-foreground">{table.seats} lugares</p>
                   </div>
-                  <Badge
-                    variant={
-                      activeOrder ? "warning" : isAvailable ? "success" : "neutral"
-                    }
-                  >
-                    {activeOrder
-                      ? "Em consumo"
-                      : isAvailable
-                        ? "Disponivel"
-                        : "Fechando"}
+                  <Badge variant={activeOrder ? "warning" : isAvailable ? "success" : "neutral"}>
+                    {activeOrder ? "Em consumo" : isAvailable ? "Disponivel" : "Fechando"}
                   </Badge>
                 </div>
 
                 {activeOrder && totals ? (
                   <div className="mt-5 space-y-3">
-                    <Row label={`Pedido #${activeOrder.code}`} value={formatDuration(minutesSince(activeOrder.openedAt))} />
+                    <Row
+                      label={`Pedido #${activeOrder.code}`}
+                      value={formatDuration(minutesSince(activeOrder.openedAt))}
+                    />
                     <Row label="Total" value={formatCurrency(totals.total)} strong />
                     <Button className="w-full" size="sm" onClick={() => onAddItems(activeOrder)}>
                       <Plus />
@@ -3202,8 +3050,8 @@ function DeliveryNewOrderToast({
   onOpenDelivery: () => void;
 }) {
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-3 z-[80] px-3 sm:inset-auto sm:right-5 sm:top-5 sm:w-[380px]">
-      <div className="pointer-events-auto overflow-hidden rounded-lg border border-amber-300 bg-card shadow-2xl">
+    <div className="pointer-events-none fixed inset-x-0 bottom-3 z-[80] px-3 sm:inset-auto sm:right-5 sm:top-5 sm:bottom-auto sm:w-[380px]">
+      <div className="pointer-events-none overflow-hidden rounded-lg border border-amber-300 bg-card shadow-2xl sm:pointer-events-auto">
         <div className="flex items-start gap-3 p-4">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-amber-100 text-amber-700">
             <AlertTriangle className="size-5" />
@@ -3218,7 +3066,7 @@ function DeliveryNewOrderToast({
               </div>
               <button
                 aria-label="Fechar alerta de delivery"
-                className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted"
+                className="hidden size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted sm:flex"
                 onClick={onClose}
                 type="button"
               >
@@ -3228,13 +3076,14 @@ function DeliveryNewOrderToast({
             <div className="mt-3 grid gap-1 text-xs text-muted-foreground">
               <span>{alert.customerName}</span>
               <span>
-                {formatCurrency(alert.total)} | chegou ha {formatDuration(minutesSince(alert.openedAt))}
+                {formatCurrency(alert.total)} | chegou ha{" "}
+                {formatDuration(minutesSince(alert.openedAt))}
               </span>
               {pendingCount > 1 ? (
                 <span>{pendingCount} pedidos aguardando confirmacao.</span>
               ) : null}
             </div>
-            <div className="mt-4 flex gap-2">
+            <div className="mt-4 hidden gap-2 sm:flex">
               <Button className="h-9 flex-1" size="sm" onClick={onOpenDelivery}>
                 <Truck />
                 Ver delivery
@@ -3274,13 +3123,9 @@ function DeliveryView({
   onSendWhatsApp: (orderId: string) => void;
 }) {
   const deliveryOrders = orders.filter(
-    (order) =>
-      order.channel === "delivery" &&
-      !["paid", "cancelled"].includes(order.status),
+    (order) => order.channel === "delivery" && !["paid", "cancelled"].includes(order.status),
   );
-  const pendingOrders = deliveryOrders.filter(
-    (order) => order.status === "pending_confirmation",
-  );
+  const pendingOrders = deliveryOrders.filter((order) => order.status === "pending_confirmation");
   const [availabilityOpen, setAvailabilityOpen] = useState(false);
   const availabilityByItem = Object.fromEntries(
     data.deliveryAvailability.map((item) => [item.itemId, item.available]),
@@ -3326,18 +3171,12 @@ function DeliveryView({
       <div className="grid gap-4 xl:grid-cols-2">
         {deliveryOrders.map((order) => {
           const totals = calculateOrderTotals(order, data.products);
-          const customer = data.customers.find(
-            (candidate) => candidate.id === order.customerId,
-          );
-          const detail = data.deliveryDetails.find(
-            (candidate) => candidate.orderId === order.id,
-          );
+          const customer = data.customers.find((candidate) => candidate.id === order.customerId);
+          const detail = data.deliveryDetails.find((candidate) => candidate.orderId === order.id);
           const address =
             detail?.fulfillment === "pickup"
               ? "Retirada no balcao"
-              : [detail?.street, detail?.number, detail?.complement]
-                  .filter(Boolean)
-                  .join(", ");
+              : [detail?.street, detail?.number, detail?.complement].filter(Boolean).join(", ");
 
           return (
             <Card key={order.id}>
@@ -3357,9 +3196,7 @@ function DeliveryView({
                       {formatDuration(minutesSince(order.openedAt))}
                     </Badge>
                   </div>
-                  <p className="mt-4 text-sm font-medium">
-                    {customer?.name ?? "Cliente delivery"}
-                  </p>
+                  <p className="mt-4 text-sm font-medium">{customer?.name ?? "Cliente delivery"}</p>
                   <div className="mt-2 grid gap-1 text-xs text-muted-foreground">
                     {customer?.phone || detail?.phone ? (
                       <span>{detail?.phone ?? customer?.phone}</span>
@@ -3368,8 +3205,7 @@ function DeliveryView({
                     {detail?.reference ? <span>Ref: {detail.reference}</span> : null}
                     {detail ? (
                       <span>
-                        {paymentLabel[detail.paymentMethod]} | {detail.etaMin}-
-                        {detail.etaMax} min
+                        {paymentLabel[detail.paymentMethod]} | {detail.etaMin}-{detail.etaMax} min
                       </span>
                     ) : null}
                   </div>
@@ -3551,10 +3387,8 @@ function KitchenView({
   const averageMinutes =
     visibleOrders.length > 0
       ? Math.round(
-          visibleOrders.reduce(
-            (sum, order) => sum + minutesSince(order.openedAt),
-            0,
-          ) / visibleOrders.length,
+          visibleOrders.reduce((sum, order) => sum + minutesSince(order.openedAt), 0) /
+            visibleOrders.length,
         )
       : 0;
 
@@ -3603,10 +3437,7 @@ function KitchenView({
                   const elapsedMinutes = minutesSince(order.openedAt);
 
                   return (
-                    <div
-                      key={order.id}
-                      className="rounded-lg border border-border bg-muted/20 p-4"
-                    >
+                    <div key={order.id} className="rounded-lg border border-border bg-muted/20 p-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <Badge variant="info">#{order.code}</Badge>
                         <div className="flex items-center gap-2">
@@ -3622,11 +3453,7 @@ function KitchenView({
                           <p key={item.id}>{getItemLabel(item, data.products)}</p>
                         ))}
                       </div>
-                      <Button
-                        className="mt-4 w-full"
-                        size="sm"
-                        onClick={() => onAdvance(order.id)}
-                      >
+                      <Button className="mt-4 w-full" size="sm" onClick={() => onAdvance(order.id)}>
                         <ArrowUpRight />
                         {kitchenActionLabel(order.status)}
                       </Button>
@@ -3731,16 +3558,12 @@ function CatalogView({
               <TextField
                 label="Categoria"
                 value={productForm.category}
-                onChange={(category) =>
-                  setProductForm((current) => ({ ...current, category }))
-                }
+                onChange={(category) => setProductForm((current) => ({ ...current, category }))}
               />
               <MoneyField
                 label="Preco"
                 value={productForm.price}
-                onChange={(price) =>
-                  setProductForm((current) => ({ ...current, price }))
-                }
+                onChange={(price) => setProductForm((current) => ({ ...current, price }))}
               />
             </div>
             <label className="grid gap-2 text-sm font-medium">
@@ -3776,9 +3599,7 @@ function CatalogView({
             <TextField
               label="Nome do insumo"
               value={ingredientForm.name}
-              onChange={(name) =>
-                setIngredientForm((current) => ({ ...current, name }))
-              }
+              onChange={(name) => setIngredientForm((current) => ({ ...current, name }))}
               placeholder="Arroz branco"
             />
             <label className="grid gap-2 text-sm font-medium">
@@ -3831,7 +3652,9 @@ function CatalogView({
           <Card>
             <CardHeader>
               <CardTitle>Ficha tecnica</CardTitle>
-              <CardDescription>Opcional para quem quer baixa automatica por receita.</CardDescription>
+              <CardDescription>
+                Opcional para quem quer baixa automatica por receita.
+              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <label className="grid gap-2 text-sm font-medium">
@@ -3876,9 +3699,7 @@ function CatalogView({
                 <TextField
                   label="Qtd."
                   value={recipeForm.quantity}
-                  onChange={(quantity) =>
-                    setRecipeForm((current) => ({ ...current, quantity }))
-                  }
+                  onChange={(quantity) => setRecipeForm((current) => ({ ...current, quantity }))}
                   inputMode="decimal"
                 />
               </div>
@@ -3887,9 +3708,7 @@ function CatalogView({
                 Adicionar insumo
               </Button>
               <div className="rounded-md border border-border bg-muted/20 p-3">
-                <p className="text-xs font-medium uppercase text-muted-foreground">
-                  Receita atual
-                </p>
+                <p className="text-xs font-medium uppercase text-muted-foreground">Receita atual</p>
                 <div className="mt-2 space-y-2 text-sm">
                   {selectedProductRecipe.map((item) => {
                     const ingredient = data.ingredients.find(
@@ -3979,9 +3798,9 @@ function AdminView({
     role: "cashier",
   });
   const canManage = !currentUser || currentUser.role === "owner" || currentUser.role === "manager";
-  const roleOptions = Object.entries(roleLabel).filter(
-    ([role]) => role !== "kitchen" || hasPlanFeature(data.organization.planCode, "kds"),
-  );
+  const roleOptions = assignableRoles(currentUser?.role ?? "owner")
+    .filter((role) => role !== "kitchen" || hasPlanFeature(data.organization.planCode, "kds"))
+    .map((role) => [role, roleLabel[role]] as const);
 
   function submitUser() {
     onCreateUser(userForm);
@@ -4011,9 +3830,7 @@ function AdminView({
               <TextField
                 label="Unidade"
                 value={settingsForm.unitName}
-                onChange={(unitName) =>
-                  setSettingsForm((current) => ({ ...current, unitName }))
-                }
+                onChange={(unitName) => setSettingsForm((current) => ({ ...current, unitName }))}
               />
               <TextField
                 label="Cidade"
@@ -4028,15 +3845,11 @@ function AdminView({
                 }
               />
               <div className="rounded-md border border-border bg-muted/25 px-3 py-2">
-                <p className="text-xs font-medium uppercase text-muted-foreground">
-                  Plano atual
-                </p>
+                <p className="text-xs font-medium uppercase text-muted-foreground">Plano atual</p>
                 <p className="mt-1 text-sm font-semibold">{activePlan.name}</p>
               </div>
               <div className="rounded-md border border-border bg-muted/25 px-3 py-2">
-                <p className="text-xs font-medium uppercase text-muted-foreground">
-                  Fiscal NFC-e
-                </p>
+                <p className="text-xs font-medium uppercase text-muted-foreground">Fiscal NFC-e</p>
                 <p className="mt-1 text-sm font-semibold">
                   {data.unit.fiscalEnabled ? "Habilitado" : "Setup pendente"}
                 </p>
@@ -4075,9 +3888,7 @@ function AdminView({
                 label="Senha inicial"
                 type="password"
                 value={userForm.password}
-                onChange={(password) =>
-                  setUserForm((current) => ({ ...current, password }))
-                }
+                onChange={(password) => setUserForm((current) => ({ ...current, password }))}
               />
               <label className="grid gap-2 text-sm font-medium">
                 Cargo
@@ -4148,15 +3959,11 @@ function AdminView({
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="font-medium">{plan.name}</p>
-                  <Badge
-                    variant={plan.code === data.organization.planCode ? "success" : "neutral"}
-                  >
+                  <Badge variant={plan.code === data.organization.planCode ? "success" : "neutral"}>
                     {plan.code === data.organization.planCode ? "Ativo" : plan.price}
                   </Badge>
                 </div>
-                <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                  {plan.subtitle}
-                </p>
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">{plan.subtitle}</p>
                 <p className="mt-3 text-xs leading-5 text-muted-foreground">
                   {plan.includes.slice(0, 4).join(" | ")}
                 </p>
@@ -4171,9 +3978,7 @@ function AdminView({
                   <Badge variant="info">{addon.price}</Badge>
                   {addon.setup ? <Badge variant="neutral">{addon.setup}</Badge> : null}
                 </div>
-                <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                  {addon.description}
-                </p>
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">{addon.description}</p>
               </div>
             ))}
           </div>
@@ -4342,9 +4147,7 @@ function StockView({
             <TextField
               label="Quantidade"
               value={stockForm.quantity}
-              onChange={(quantity) =>
-                setStockForm((current) => ({ ...current, quantity }))
-              }
+              onChange={(quantity) => setStockForm((current) => ({ ...current, quantity }))}
               inputMode="decimal"
             />
             <label className="grid gap-2 text-sm font-medium">
@@ -4371,24 +4174,18 @@ function StockView({
                 <TextField
                   label="Fornecedor"
                   value={stockForm.supplier}
-                  onChange={(supplier) =>
-                    setStockForm((current) => ({ ...current, supplier }))
-                  }
+                  onChange={(supplier) => setStockForm((current) => ({ ...current, supplier }))}
                 />
                 <TextField
                   label="Lote"
                   value={stockForm.batchCode}
-                  onChange={(batchCode) =>
-                    setStockForm((current) => ({ ...current, batchCode }))
-                  }
+                  onChange={(batchCode) => setStockForm((current) => ({ ...current, batchCode }))}
                   placeholder="LOTE-001"
                 />
                 <TextField
                   label="Validade"
                   value={stockForm.expiresAt}
-                  onChange={(expiresAt) =>
-                    setStockForm((current) => ({ ...current, expiresAt }))
-                  }
+                  onChange={(expiresAt) => setStockForm((current) => ({ ...current, expiresAt }))}
                   placeholder="2026-12-31"
                 />
               </div>
@@ -4432,9 +4229,7 @@ function StockView({
                     <tr key={lot.id} className="border-b border-border/60">
                       <td className="py-3 font-medium">{ingredient?.name}</td>
                       <td className="text-muted-foreground">{lot.supplier}</td>
-                      <td className="font-mono text-xs text-muted-foreground">
-                        {lot.batchCode}
-                      </td>
+                      <td className="font-mono text-xs text-muted-foreground">{lot.batchCode}</td>
                       <td>
                         {lot.quantity.toFixed(2)} {ingredient?.measure}
                       </td>
@@ -4677,21 +4472,11 @@ function IntegrationCard({
   );
 }
 
-function Row({
-  label,
-  value,
-  strong = false,
-}: {
-  label: string;
-  value: string;
-  strong?: boolean;
-}) {
+function Row({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) {
   return (
     <div className="flex items-center justify-between gap-4">
       <span className="text-muted-foreground">{label}</span>
-      <span className={cn("text-right", strong && "font-semibold text-foreground")}>
-        {value}
-      </span>
+      <span className={cn("text-right", strong && "font-semibold text-foreground")}>{value}</span>
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { apiRateLimit, enforceRateLimit } from "@/lib/security/rate-limit";
+import { scopeDataForRole } from "@/lib/access-control";
 import { AccessError, getAuthenticatedProfile } from "@/lib/supabase/access";
 import { getMiseDataForUnit } from "@/lib/supabase/mise-data";
 
@@ -15,6 +16,7 @@ export async function GET(request: Request) {
 
     return Response.json({
       ...result,
+      data: scopeDataForRole(result.data, profile.role),
       profile: {
         id: profile.id,
         name: profile.name,
@@ -28,9 +30,7 @@ export async function GET(request: Request) {
     return Response.json(
       {
         error:
-          error instanceof Error
-            ? error.message
-            : "Nao foi possivel carregar os dados do Mise",
+          error instanceof Error ? error.message : "Nao foi possivel carregar os dados do Mise",
       },
       { status },
     );

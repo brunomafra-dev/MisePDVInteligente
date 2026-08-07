@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "crons": [
     {
-      "path": "/api/delivery/pizza-e-cia/menu",
+      "path": "/api/delivery/casa-aurora/menu",
       "schedule": "0 17 * * *"
     }
   ]

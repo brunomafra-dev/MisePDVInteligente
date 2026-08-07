@@ -21,7 +21,10 @@ function readEnvFile() {
 
         return [
           line.slice(0, index).trim(),
-          line.slice(index + 1).trim().replace(/^['"]|['"]$/g, ""),
+          line
+            .slice(index + 1)
+            .trim()
+            .replace(/^['"]|['"]$/g, ""),
         ];
       }),
   );
@@ -112,12 +115,11 @@ async function setupSmokeUser() {
     throw new Error(unitError?.message ?? "Unidade demo nao encontrada");
   }
 
-  const { data: userResult, error: userError } =
-    await supabase.auth.admin.createUser({
-      email: smokeEmail,
-      password: smokePassword,
-      email_confirm: true,
-    });
+  const { data: userResult, error: userError } = await supabase.auth.admin.createUser({
+    email: smokeEmail,
+    password: smokePassword,
+    email_confirm: true,
+  });
 
   if (userError || !userResult.user) {
     throw new Error(userError?.message ?? "Nao foi possivel criar usuario smoke");
@@ -195,7 +197,10 @@ async function verifyMobile(browser) {
   await page.getByLabel(/^Email$/).fill(smokeEmail);
   await page.getByLabel(/^Senha$/).fill(smokePassword);
   await page.getByRole("button", { name: /^Entrar$/ }).click();
-  await page.getByRole("button", { name: /^Atendimento$/ }).first().waitFor();
+  await page
+    .getByRole("button", { name: /^Atendimento$/ })
+    .first()
+    .waitFor();
 
   const initialAppText = await page.locator("body").innerText();
   const planBadgeUsesName =
@@ -203,17 +208,17 @@ async function verifyMobile(browser) {
     /(?:Essencial|Operacao)/.test(initialAppText) &&
     !initialAppText.includes("Plano -") &&
     !initialAppText.includes("Essencial R$");
-  const establishmentLogoVisible =
-    (await page.locator('img[alt^="Logo "]').count()) > 0;
-  const supabaseSourceVisible = (await page.locator("body").innerText()).includes(
-    "Supabase",
-  );
+  const establishmentLogoVisible = (await page.locator('img[alt^="Logo "]').count()) > 0;
+  const supabaseSourceVisible = (await page.locator("body").innerText()).includes("Supabase");
   const operationFeaturesVisible =
     (await page.getByRole("button", { name: /^Delivery$/ }).count()) > 0;
   let deliveryPanelLoads = true;
 
   if (operationFeaturesVisible) {
-    await page.getByRole("button", { name: /^Delivery$/ }).first().click();
+    await page
+      .getByRole("button", { name: /^Delivery$/ })
+      .first()
+      .click();
     await page.waitForTimeout(200);
     const deliveryText = await page.locator("body").innerText();
     deliveryPanelLoads =
@@ -222,24 +227,37 @@ async function verifyMobile(browser) {
       deliveryText.includes("Aguardando confirmacao");
   }
 
-  await page.getByRole("button", { name: /^Atendimento$/ }).first().click();
+  await page
+    .getByRole("button", { name: /^Atendimento$/ })
+    .first()
+    .click();
   await page.waitForTimeout(200);
   const serviceStartsClosed = (await page.locator("body").innerText()).includes(
     "Nenhuma mesa em atendimento.",
   );
 
-  await page.getByRole("button", { name: /^Bancada$/ }).first().click();
+  await page
+    .getByRole("button", { name: /^Bancada$/ })
+    .first()
+    .click();
   await page.getByRole("button", { name: /^Adicionar pizza$/ }).click();
   await page.getByRole("button", { name: /^Abrir pedido$/ }).click();
   await page.waitForTimeout(300);
-  const counterLaunchWorks = (await page.locator("body").innerText()).includes(
-    "Bancada / balcao",
-  );
-  await page.getByRole("button", { name: /^Finalizar venda$/ }).first().click();
+  const counterLaunchWorks = (await page.locator("body").innerText()).includes("Bancada / balcao");
+  await page
+    .getByRole("button", { name: /^Finalizar venda$/ })
+    .first()
+    .click();
   await page.waitForTimeout(500);
 
-  await page.getByRole("button", { name: /^Mesas$/ }).first().click();
-  await page.getByRole("button", { name: /^Abrir mesa$/ }).first().click();
+  await page
+    .getByRole("button", { name: /^Mesas$/ })
+    .first()
+    .click();
+  await page
+    .getByRole("button", { name: /^Abrir mesa$/ })
+    .first()
+    .click();
   await page.waitForTimeout(300);
   const pizzaBuilderVisible = await page
     .getByText(/Monte sua pizza/i)
@@ -249,12 +267,18 @@ async function verifyMobile(browser) {
     .getByRole("button", { name: operationFeaturesVisible ? /^Cozinha$/ : /^Estoque$/ })
     .click();
   await page.waitForTimeout(300);
-  const composerClearedOnNavigation = !(
-    await page.locator("body").innerText()
-  ).includes("Novo pedido Mesa");
+  const composerClearedOnNavigation = !(await page.locator("body").innerText()).includes(
+    "Novo pedido Mesa",
+  );
 
-  await page.getByRole("button", { name: /^Mesas$/ }).first().click();
-  await page.getByRole("button", { name: /^Abrir mesa$/ }).first().click();
+  await page
+    .getByRole("button", { name: /^Mesas$/ })
+    .first()
+    .click();
+  await page
+    .getByRole("button", { name: /^Abrir mesa$/ })
+    .first()
+    .click();
   await page.getByRole("button", { name: /^Adicionar pizza$/ }).click();
   await page.getByRole("button", { name: /^Abrir pedido$/ }).click();
   await page.waitForTimeout(300);
@@ -266,20 +290,26 @@ async function verifyMobile(browser) {
     await page.waitForTimeout(300);
     const kitchenText = await page.locator("body").innerText();
     kitchenHasRealOrder =
-      kitchenText.includes("Fila") &&
-      /#\d+/.test(kitchenText) &&
-      /(?:0|1) min/.test(kitchenText);
+      kitchenText.includes("Fila") && /#\d+/.test(kitchenText) && /(?:0|1) min/.test(kitchenText);
   }
 
-  await page.getByRole("button", { name: /^Atendimento$/ }).first().click();
+  await page
+    .getByRole("button", { name: /^Atendimento$/ })
+    .first()
+    .click();
   await page.waitForTimeout(300);
   const serviceText = await page.locator("body").innerText();
-  const serviceHasRealTable =
-    /#\d+/.test(serviceText) && serviceText.includes("Finalizar mesa");
-  await page.getByRole("button", { name: /^Finalizar mesa$/ }).first().click();
+  const serviceHasRealTable = /#\d+/.test(serviceText) && serviceText.includes("Finalizar mesa");
+  await page
+    .getByRole("button", { name: /^Finalizar mesa$/ })
+    .first()
+    .click();
   await page.waitForTimeout(1200);
   await page.reload({ waitUntil: "networkidle" });
-  await page.getByRole("button", { name: /^Atendimento$/ }).first().click();
+  await page
+    .getByRole("button", { name: /^Atendimento$/ })
+    .first()
+    .click();
   await page.waitForTimeout(300);
   const serviceClosedAfterReload = (await page.locator("body").innerText()).includes(
     "Nenhuma mesa em atendimento.",
@@ -382,24 +412,22 @@ async function verifyPublicDelivery(browser) {
   });
   page.on("pageerror", (error) => errors.push(error.message));
 
-  await page.goto(`${baseUrl}/delivery/pizza-e-cia`, { waitUntil: "networkidle" });
+  await page.goto(`${baseUrl}/delivery/casa-aurora`, { waitUntil: "networkidle" });
   const loginLink = page.getByRole("link", { name: /Entrar na minha conta/i });
   let loginRoutes = false;
   let loginToCadastroRoutes = false;
 
   if ((await loginLink.count()) > 0) {
     await loginLink.first().click();
-    await page.waitForURL(/\/delivery\/pizza-e-cia\/login$/);
+    await page.waitForURL(/\/delivery\/casa-aurora\/login$/);
     const loginText = await page.locator("body").innerText();
     loginRoutes =
       loginText.includes("Entrar na minha conta") &&
       loginText.includes("Nao tem cadastro ainda? Cadastre-se aqui");
     await page.getByRole("link", { name: /Cadastre-se aqui/i }).click();
-    await page.waitForURL(/\/delivery\/pizza-e-cia\/cadastro$/);
-    loginToCadastroRoutes = (await page.locator("body").innerText()).includes(
-      "Fazer cadastro",
-    );
-    await page.goto(`${baseUrl}/delivery/pizza-e-cia`, { waitUntil: "networkidle" });
+    await page.waitForURL(/\/delivery\/casa-aurora\/cadastro$/);
+    loginToCadastroRoutes = (await page.locator("body").innerText()).includes("Fazer cadastro");
+    await page.goto(`${baseUrl}/delivery/casa-aurora`, { waitUntil: "networkidle" });
   }
 
   const cadastroLink = page.getByRole("link", { name: /Fazer cadastro/i });
@@ -407,9 +435,9 @@ async function verifyPublicDelivery(browser) {
 
   if ((await cadastroLink.count()) > 0) {
     await cadastroLink.first().click();
-    await page.waitForURL(/\/delivery\/pizza-e-cia\/cadastro$/);
+    await page.waitForURL(/\/delivery\/casa-aurora\/cadastro$/);
     cadastroRoutes = (await page.locator("body").innerText()).includes("Fazer cadastro");
-    await page.goto(`${baseUrl}/delivery/pizza-e-cia`, { waitUntil: "networkidle" });
+    await page.goto(`${baseUrl}/delivery/casa-aurora`, { waitUntil: "networkidle" });
   }
 
   const guestButton = page.getByRole("button", { name: /Pedir sem cadastro/i });
@@ -419,7 +447,10 @@ async function verifyPublicDelivery(browser) {
   }
 
   await page.getByRole("button", { name: /^Salgados$/ }).click();
-  await page.getByRole("button", { name: /Coxinha de frango R\$/ }).first().click();
+  await page
+    .getByRole("button", { name: /Coxinha de frango R\$/ })
+    .first()
+    .click();
   await page.getByRole("button", { name: /Ver sacola/i }).click();
   await page.waitForTimeout(200);
 

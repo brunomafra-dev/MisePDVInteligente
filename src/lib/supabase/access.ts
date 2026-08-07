@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { canPerformMutation } from "@/lib/access-control";
 import type { Role } from "@/lib/types";
 import { getSupabaseAdmin } from "./server";
 
@@ -73,23 +74,5 @@ export async function getAuthenticatedProfile(
 }
 
 export function canPerform(role: Role, mutationType: string) {
-  if (role === "owner" || role === "manager") return true;
-
-  const permissions: Record<Role, string[]> = {
-    owner: [],
-    manager: [],
-    cashier: [
-      "create_order",
-      "append_order_items",
-      "update_order_status",
-      "pay_order",
-      "update_whatsapp_status",
-      "update_delivery_item_availability",
-      "close_cash",
-    ],
-    kitchen: ["update_order_status"],
-    stock: ["stock_adjustment", "create_recipe_item", "create_ingredient"],
-  };
-
-  return permissions[role]?.includes(mutationType) ?? false;
+  return canPerformMutation(role, mutationType);
 }

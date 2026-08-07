@@ -171,14 +171,11 @@ export function DeliverySite() {
   const [formError, setFormError] = useState("");
   const [orderResult, setOrderResult] = useState<OrderResult | null>(null);
   const [availability, setAvailability] = useState<Record<string, boolean>>({});
-  const [customerPreference, setCustomerPreference] =
-    useState<CustomerPreference>("undecided");
+  const [customerPreference, setCustomerPreference] = useState<CustomerPreference>("undecided");
   const [savedAccount, setSavedAccount] = useState<SavedDeliveryAccount | null>(() =>
     readSavedAccount(),
   );
-  const [savedOrders, setSavedOrders] = useState<SavedOrderReference[]>(() =>
-    readSavedOrders(),
-  );
+  const [savedOrders, setSavedOrders] = useState<SavedOrderReference[]>(() => readSavedOrders());
   const [ordersOpen, setOrdersOpen] = useState(false);
   const [publicOrders, setPublicOrders] = useState<PublicOrderStatus[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
@@ -187,7 +184,7 @@ export function DeliverySite() {
   useEffect(() => {
     let active = true;
 
-    fetch("/api/delivery/pizza-e-cia/menu", { cache: "no-store" })
+    fetch(`/api/delivery/${deliveryStore.slug}/menu`, { cache: "no-store" })
       .then((response) => response.json())
       .then((result: { availability?: Record<string, boolean> }) => {
         if (active) setAvailability(result.availability ?? {});
@@ -215,16 +212,16 @@ export function DeliverySite() {
   }, [activeCategory, query]);
 
   const selectedZone = getDeliveryZone(checkout.neighborhoodId);
-  const deliveryFee = checkout.fulfillment === "delivery" ? selectedZone?.fee ?? 0 : 0;
+  const deliveryFee = checkout.fulfillment === "delivery" ? (selectedZone?.fee ?? 0) : 0;
   const subtotal = cartSubtotal(cart);
   const total = subtotal + deliveryFee;
   const etaMin =
     checkout.fulfillment === "delivery"
-      ? selectedZone?.etaMin ?? deliveryStore.defaultEtaMin
+      ? (selectedZone?.etaMin ?? deliveryStore.defaultEtaMin)
       : 20;
   const etaMax =
     checkout.fulfillment === "delivery"
-      ? selectedZone?.etaMax ?? deliveryStore.defaultEtaMax
+      ? (selectedZone?.etaMax ?? deliveryStore.defaultEtaMax)
       : 30;
 
   function addStandardItem(item: DeliveryCatalogItem) {
@@ -274,9 +271,7 @@ export function DeliverySite() {
     setCart((current) =>
       current
         .map((line) =>
-          line.key === key
-            ? { ...line, quantity: Math.max(0, line.quantity + delta) }
-            : line,
+          line.key === key ? { ...line, quantity: Math.max(0, line.quantity + delta) } : line,
         )
         .filter((line) => line.quantity > 0),
     );
@@ -351,7 +346,7 @@ export function DeliverySite() {
     setOrdersError("");
 
     try {
-      const response = await fetch("/api/delivery/pizza-e-cia/orders/lookup", {
+      const response = await fetch(`/api/delivery/${deliveryStore.slug}/orders/lookup`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -361,9 +356,10 @@ export function DeliverySite() {
           })),
         }),
       });
-      const result = (await response.json().catch(() => null)) as
-        | { orders?: PublicOrderStatus[]; message?: string }
-        | null;
+      const result = (await response.json().catch(() => null)) as {
+        orders?: PublicOrderStatus[];
+        message?: string;
+      } | null;
 
       if (!response.ok || !result?.orders) {
         throw new Error(result?.message ?? "Nao foi possivel carregar seus pedidos.");
@@ -372,9 +368,7 @@ export function DeliverySite() {
       setPublicOrders(result.orders);
     } catch (error) {
       setOrdersError(
-        error instanceof Error
-          ? error.message
-          : "Nao foi possivel carregar seus pedidos.",
+        error instanceof Error ? error.message : "Nao foi possivel carregar seus pedidos.",
       );
     } finally {
       setOrdersLoading(false);
@@ -456,7 +450,7 @@ export function DeliverySite() {
     setSubmitting(true);
 
     try {
-      const response = await fetch("/api/delivery/pizza-e-cia/orders", {
+      const response = await fetch(`/api/delivery/${deliveryStore.slug}/orders`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -485,13 +479,11 @@ export function DeliverySite() {
           notes: checkout.notes,
         }),
       });
-      const result = (await response.json().catch(() => null)) as
-        | {
-            order?: OrderResult;
-            error?: string;
-            message?: string;
-          }
-        | null;
+      const result = (await response.json().catch(() => null)) as {
+        order?: OrderResult;
+        error?: string;
+        message?: string;
+      } | null;
 
       if (!response.ok || !result?.order) {
         throw new Error(result?.message ?? result?.error ?? "Nao foi possivel enviar o pedido.");
@@ -513,9 +505,7 @@ export function DeliverySite() {
       setCartOpen(false);
     } catch (submitError) {
       setFormError(
-        submitError instanceof Error
-          ? submitError.message
-          : "Nao foi possivel enviar o pedido.",
+        submitError instanceof Error ? submitError.message : "Nao foi possivel enviar o pedido.",
       );
     } finally {
       setSubmitting(false);
@@ -536,9 +526,7 @@ export function DeliverySite() {
                 <Clock3 className="size-6" />
               </span>
               <div>
-                <p className="text-sm font-medium text-[#8b2d19]">
-                  Aguardando confirmacao
-                </p>
+                <p className="text-sm font-medium text-[#8b2d19]">Aguardando confirmacao</p>
                 <h1 className="text-2xl font-semibold">#{orderResult.code}</h1>
               </div>
             </div>
@@ -551,7 +539,9 @@ export function DeliverySite() {
               </div>
               <div className="rounded-md border border-[#f0dc90] bg-[#fff9e6] px-4 py-3">
                 Previsao apos confirmar:{" "}
-                <strong>{orderResult.etaMin}-{orderResult.etaMax} min</strong>
+                <strong>
+                  {orderResult.etaMin}-{orderResult.etaMax} min
+                </strong>
               </div>
               <div className="rounded-md border border-[#f0dc90] bg-[#fff9e6] px-4 py-3">
                 WhatsApp:{" "}
@@ -561,19 +551,18 @@ export function DeliverySite() {
               </div>
             </div>
             <div className="mt-6 grid gap-3">
-              <a
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-md bg-[#0f7f3a] px-4 text-sm font-semibold text-white"
-                href={`https://wa.me/${deliveryStore.whatsapp}?text=${message}`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                <MessageCircle className="size-4" />
-                Abrir WhatsApp
-              </a>
-              <Button
-                className="h-12"
-                onClick={openMyOrders}
-              >
+              {deliveryStore.whatsapp ? (
+                <a
+                  className="inline-flex h-12 items-center justify-center gap-2 rounded-md bg-[#0f7f3a] px-4 text-sm font-semibold text-white"
+                  href={`https://wa.me/${deliveryStore.whatsapp}?text=${message}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <MessageCircle className="size-4" />
+                  Abrir WhatsApp
+                </a>
+              ) : null}
+              <Button className="h-12" onClick={openMyOrders}>
                 Ver meus pedidos
               </Button>
               <Button
@@ -653,7 +642,7 @@ export function DeliverySite() {
                 </Badge>
                 <Badge className="border-[#b7f0c6] bg-[#e6ffed] text-[#166534]">
                   <MapPin className="mr-1 size-3" />
-                  Amelia Rosa
+                  Centro
                 </Badge>
               </div>
             </div>
@@ -664,7 +653,7 @@ export function DeliverySite() {
               <input
                 aria-label="Buscar no cardapio"
                 className="h-11 w-full rounded-md border border-[#edd083] bg-white pl-10 pr-3 text-sm outline-none focus:border-[#d90416] focus:ring-2 focus:ring-[#d90416]/15"
-                placeholder="Buscar pizza, pastel, suco..."
+                placeholder="Buscar prato, lanche, pizza ou bebida..."
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
               />
@@ -697,9 +686,7 @@ export function DeliverySite() {
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-xs font-semibold uppercase text-[#9a3412]">
-                  {customerPreference === "save"
-                    ? "Dados salvos"
-                    : "Sem cadastro obrigatorio"}
+                  {customerPreference === "save" ? "Dados salvos" : "Sem cadastro obrigatorio"}
                 </p>
                 <p className="mt-1 text-sm text-[#5f331e]">
                   {customerPreference === "save"
@@ -743,9 +730,7 @@ export function DeliverySite() {
                         <span
                           className={cn(
                             "shrink-0 text-sm font-semibold",
-                            availability[item.id] === false
-                              ? "text-[#8f8f8f]"
-                              : "text-[#d90416]",
+                            availability[item.id] === false ? "text-[#8f8f8f]" : "text-[#d90416]",
                           )}
                         >
                           {availability[item.id] === false
@@ -793,9 +778,7 @@ export function DeliverySite() {
                   <span className="block text-sm font-semibold">
                     Ver sacola ({cartQuantity(cart)})
                   </span>
-                  <span className="block text-xs text-white/80">
-                    Entrega calculada no checkout
-                  </span>
+                  <span className="block text-xs text-white/80">Entrega calculada no checkout</span>
                 </span>
               </span>
               <span className="font-semibold">{formatCurrency(subtotal)}</span>
@@ -912,9 +895,7 @@ function EntryChoiceSheet({
                   className="rounded-lg border border-[#0f7f3a] bg-[#e6ffed] p-4 text-left"
                   href={`/delivery/${deliveryStore.slug}/login`}
                 >
-                  <span className="block font-semibold text-[#14532d]">
-                    Entrar na minha conta
-                  </span>
+                  <span className="block font-semibold text-[#14532d]">Entrar na minha conta</span>
                   <span className="mt-1 block text-sm text-[#166534]">
                     Usar um cadastro salvo neste aparelho.
                   </span>
@@ -1027,7 +1008,9 @@ function MyOrdersSheet({
                 <div className="mt-3 grid gap-2 text-sm text-[#5f331e]">
                   {order.items.slice(0, 4).map((item) => (
                     <div key={`${order.id}-${item.name}`} className="flex justify-between gap-3">
-                      <span>{item.quantity}x {item.name}</span>
+                      <span>
+                        {item.quantity}x {item.name}
+                      </span>
                       <span>{formatCurrency(item.unitPrice * item.quantity)}</span>
                     </div>
                   ))}
@@ -1091,16 +1074,12 @@ function PizzaSheet({
         <div className="max-h-[calc(92vh-156px)] overflow-y-auto px-4 py-4">
           <div className="rounded-lg border border-[#f0dc90] bg-[#fff2a8] p-4">
             <p className="text-sm font-semibold">Escolha ate 2 sabores</p>
-            <p className="mt-1 text-sm text-[#7a4a25]">
-              O valor acompanha o sabor de maior preco.
-            </p>
+            <p className="mt-1 text-sm text-[#7a4a25]">O valor acompanha o sabor de maior preco.</p>
           </div>
           <div className="mt-4 grid gap-4">
             {groupedFlavors.map(({ group, flavors }) => (
               <div key={group} className="space-y-2">
-                <p className="text-xs font-semibold uppercase text-[#9a3412]">
-                  {group}
-                </p>
+                <p className="text-xs font-semibold uppercase text-[#9a3412]">{group}</p>
                 {flavors.map((flavor) => {
                   const selected = draft.flavorIds.includes(flavor.id);
 
@@ -1221,9 +1200,7 @@ function CartSheet({
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="font-semibold leading-tight">{line.name}</p>
-                    {line.note ? (
-                      <p className="mt-1 text-sm text-[#7a4a25]">{line.note}</p>
-                    ) : null}
+                    {line.note ? <p className="mt-1 text-sm text-[#7a4a25]">{line.note}</p> : null}
                     <p className="mt-2 text-sm font-semibold text-[#d90416]">
                       {formatCurrency(line.unitPrice)}
                     </p>
@@ -1247,9 +1224,7 @@ function CartSheet({
                     >
                       <Minus className="size-4" />
                     </button>
-                    <span className="w-10 text-center text-sm font-semibold">
-                      {line.quantity}
-                    </span>
+                    <span className="w-10 text-center text-sm font-semibold">{line.quantity}</span>
                     <button
                       aria-label={`Aumentar ${line.name}`}
                       className="flex size-10 items-center justify-center"
@@ -1398,8 +1373,8 @@ function CartSheet({
                 onChange={(event) => onPatchCheckout({ reference: event.target.value })}
               />
               <div className="rounded-md border border-[#f0dc90] bg-[#fff9e6] px-3 py-3 text-sm">
-                {selectedZone?.label ?? "Bairro"}: {formatCurrency(deliveryFee)} | {etaMin}-
-                {etaMax} min
+                {selectedZone?.label ?? "Bairro"}: {formatCurrency(deliveryFee)} | {etaMin}-{etaMax}{" "}
+                min
               </div>
             </div>
           ) : null}
@@ -1410,23 +1385,21 @@ function CartSheet({
               Pagamento
             </div>
             <div className="grid grid-cols-2 gap-2">
-              {(Object.keys(paymentLabels) as CheckoutState["paymentMethod"][]).map(
-                (method) => (
-                  <button
-                    key={method}
-                    className={cn(
-                      "h-11 rounded-md border text-sm font-semibold",
-                      checkout.paymentMethod === method
-                        ? "border-[#d90416] bg-[#d90416] text-white"
-                        : "border-[#f0dc90] bg-white",
-                    )}
-                    onClick={() => onPatchCheckout({ paymentMethod: method })}
-                    type="button"
-                  >
-                    {paymentLabels[method]}
-                  </button>
-                ),
-              )}
+              {(Object.keys(paymentLabels) as CheckoutState["paymentMethod"][]).map((method) => (
+                <button
+                  key={method}
+                  className={cn(
+                    "h-11 rounded-md border text-sm font-semibold",
+                    checkout.paymentMethod === method
+                      ? "border-[#d90416] bg-[#d90416] text-white"
+                      : "border-[#f0dc90] bg-white",
+                  )}
+                  onClick={() => onPatchCheckout({ paymentMethod: method })}
+                  type="button"
+                >
+                  {paymentLabels[method]}
+                </button>
+              ))}
             </div>
             {checkout.paymentMethod === "cash" ? (
               <input
@@ -1448,9 +1421,7 @@ function CartSheet({
               <input
                 checked={checkout.whatsappOptIn}
                 className="mt-1"
-                onChange={(event) =>
-                  onPatchCheckout({ whatsappOptIn: event.target.checked })
-                }
+                onChange={(event) => onPatchCheckout({ whatsappOptIn: event.target.checked })}
                 type="checkbox"
               />
               <span>Receber confirmacao e aviso de entrega pelo WhatsApp.</span>

@@ -20,8 +20,7 @@ import { addonPlans, corePlans } from "@/lib/commercial-plans";
 
 export const metadata: Metadata = {
   title: "Site | Mise",
-  description:
-    "Landing page do Mise com planos, produto, funcoes, suporte e documentos legais.",
+  description: "Landing page do Mise com planos, produto, funcoes, suporte e documentos legais.",
 };
 
 const featureCards = [
@@ -147,7 +146,7 @@ export default function Home() {
             <div className="absolute left-28 top-40 h-52 w-52 rounded-full bg-[rgba(34,112,82,0.12)] blur-3xl" />
             <div className="relative">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="success">SaaS local para Maceio</Badge>
+                <Badge variant="success">SaaS para operacoes de alimentacao</Badge>
                 <Badge variant="neutral">PDV + cozinha + estoque</Badge>
                 <Badge variant="warning">A partir de R$59,90/mes</Badge>
               </div>
@@ -155,11 +154,10 @@ export default function Home() {
                 Mise PDV Inteligente
               </h1>
               <p className="mt-5 max-w-3xl text-base leading-7 text-muted-foreground sm:text-lg">
-                Operação inteligente para restaurantes, pizzarias e lanchonetes
-                que precisam vender, produzir, controlar insumo e entender CMV
-                sem cair num software pesado demais para a rotina. O fiscal,
-                marketplaces e WhatsApp entram como modulos opcionais quando
-                fizer sentido.
+                Operação inteligente para restaurantes, pizzarias e lanchonetes que precisam vender,
+                produzir, controlar insumo e entender CMV sem cair num software pesado demais para a
+                rotina. O fiscal, marketplaces e WhatsApp entram como modulos opcionais quando fizer
+                sentido.
               </p>
               <div className="mt-7 flex flex-wrap gap-3">
                 <Link href="/">
@@ -204,8 +202,8 @@ export default function Home() {
               Produto modular, mas pensado como uma operacao unica
             </h2>
             <p className="mt-3 text-base leading-7 text-muted-foreground">
-              Em vez de vender um monte de tela solta, o Mise conecta atendimento,
-              producao, estoque, fiscal e comunicacao como partes do mesmo fluxo.
+              Em vez de vender um monte de tela solta, o Mise conecta atendimento, producao,
+              estoque, fiscal e comunicacao como partes do mesmo fluxo.
             </p>
           </div>
           <div className="mt-8 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
@@ -259,9 +257,9 @@ export default function Home() {
               Entrada barata, modulos honestos e fiscal sem surpresa
             </h2>
             <p className="mt-3 text-base leading-7 text-muted-foreground">
-              O plano base resolve a operacao sem embutir custos caros. Cozinha,
-              estoque automatico, site proprio, fiscal, marketplaces e WhatsApp
-              entram conforme a necessidade do restaurante.
+              O plano base resolve a operacao sem embutir custos caros. Cozinha, estoque automatico,
+              site proprio, fiscal, marketplaces e WhatsApp entram conforme a necessidade do
+              restaurante.
             </p>
           </div>
 
@@ -269,7 +267,9 @@ export default function Home() {
             {corePlans.map((plan) => (
               <Card
                 key={plan.name}
-                className={plan.highlighted ? "h-full border-primary/35 bg-primary/5" : "h-full bg-white/92"}
+                className={
+                  plan.highlighted ? "h-full border-primary/35 bg-primary/5" : "h-full bg-white/92"
+                }
               >
                 <CardHeader>
                   <div className="flex flex-wrap items-start justify-between gap-3">
@@ -279,15 +279,16 @@ export default function Home() {
                         {plan.subtitle}
                       </p>
                     </div>
-                    <Badge variant={plan.highlighted ? "success" : "neutral"}>
-                      {plan.price}
-                    </Badge>
+                    <Badge variant={plan.highlighted ? "success" : "neutral"}>{plan.price}</Badge>
                   </div>
                 </CardHeader>
                 <CardContent>
                   <ul className="grid gap-2 text-sm leading-6 text-muted-foreground">
                     {plan.includes.map((item) => (
-                      <li key={item} className="rounded-md border border-border/80 bg-background/70 px-3 py-2">
+                      <li
+                        key={item}
+                        className="rounded-md border border-border/80 bg-background/70 px-3 py-2"
+                      >
                         {item}
                       </li>
                     ))}
@@ -313,9 +314,7 @@ export default function Home() {
                       {addon.setup ? <Badge variant="neutral">{addon.setup}</Badge> : null}
                       <Badge variant="info">{addon.price}</Badge>
                     </div>
-                    <p className="text-sm leading-6 text-muted-foreground">
-                      {addon.description}
-                    </p>
+                    <p className="text-sm leading-6 text-muted-foreground">{addon.description}</p>
                   </CardHeader>
                   <CardContent>
                     <ul className="space-y-2 text-sm leading-6 text-muted-foreground">
@@ -324,9 +323,7 @@ export default function Home() {
                       ))}
                     </ul>
                     {addon.note ? (
-                      <p className="mt-4 text-xs leading-5 text-muted-foreground">
-                        {addon.note}
-                      </p>
+                      <p className="mt-4 text-xs leading-5 text-muted-foreground">{addon.note}</p>
                     ) : null}
                   </CardContent>
                 </Card>
@@ -339,24 +336,24 @@ export default function Home() {
       <section className="border-t border-border/60 bg-[linear-gradient(180deg,rgba(255,255,255,0.35),rgba(232,241,236,0.9))]">
         <div className="mx-auto grid w-full max-w-[1180px] gap-8 px-5 py-12 sm:px-8 lg:grid-cols-[0.95fr_1.05fr]">
           <div>
-            <p className="text-sm font-medium uppercase text-primary">Demo de pizzaria</p>
+            <p className="text-sm font-medium uppercase text-primary">Operacao demonstrativa</p>
             <h2 className="mt-3 text-3xl font-semibold tracking-tight">
-              Cardapio real para demonstrar o fluxo certo
+              Um restaurante completo para demonstrar o fluxo certo
             </h2>
             <p className="mt-4 text-base leading-7 text-muted-foreground">
-              Trocamos os itens fake por uma pizzaria de exemplo: pizza media, grande
-              e familia, ate 2 sabores na mesma pizza, borda, extras e bebidas com
-              volume no proprio nome do produto.
+              A Casa Aurora representa uma operacao variada, com pratos, lanches, pizzas, porcoes e
+              bebidas. Assim o Mise demonstra fluxos reais sem ficar preso a um unico tipo de
+              restaurante.
             </p>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {[
-              "Pizza ate 2 sabores com preco dinamico",
-              "Borda catupiry e cheddar com acrescimo por tamanho",
-              "Extras como bacon, catupiry e cebola caramelizada",
-              "Refrigerantes em 350 ml, 600 ml, 1 litro e 2 litros",
-              "Sucos 500 ml e 1 litro ja no cardapio",
-              "Itens entram na cozinha e no caixa com valor correto",
+              "Balcao, mesas, retirada e delivery no mesmo fluxo",
+              "Produtos simples e configuraveis no mesmo cardapio",
+              "Producao separada entre cozinha, bar e montagem",
+              "Bebidas e complementos com unidade e preco claros",
+              "Estoque, ficha tecnica, validade e custo integrados",
+              "Pedidos chegam a cozinha e ao caixa com valor correto",
             ].map((line) => (
               <div
                 key={line}

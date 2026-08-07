@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { canAssignRole, hasPermission, type Permission } from "@/lib/access-control";
 import { miseMutationSchema, type MiseMutation } from "@/lib/mise-mutations";
 import {
   AccessError,
@@ -6,17 +7,9 @@ import {
   getAuthenticatedProfile,
   type AuthenticatedProfile,
 } from "@/lib/supabase/access";
-import {
-  parseJsonPayload,
-  PayloadError,
-  payloadErrorResponse,
-} from "@/lib/security/request";
+import { parseJsonPayload, PayloadError, payloadErrorResponse } from "@/lib/security/request";
 import { apiRateLimit, enforceRateLimit } from "@/lib/security/rate-limit";
-import {
-  hasEnabledModule,
-  hasPlanFeature,
-  type PlanFeature,
-} from "@/lib/commercial-plans";
+import { hasEnabledModule, hasPlanFeature, type PlanFeature } from "@/lib/commercial-plans";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -43,7 +36,10 @@ function orderRow(order: MiseMutation & { type: "create_order" }) {
   };
 }
 
-function orderItemRows(orderId: string, items: Extract<MiseMutation, { type: "append_order_items" }>["items"]) {
+function orderItemRows(
+  orderId: string,
+  items: Extract<MiseMutation, { type: "append_order_items" }>["items"],
+) {
   return items.map((item) => ({
     id: item.id,
     order_id: orderId,
@@ -69,7 +65,10 @@ function movementRows(movements: Extract<MiseMutation, { type: "create_order" }>
   }));
 }
 
-function paymentRow(payment: Extract<MiseMutation, { type: "pay_order" }>["payment"], orderId: string) {
+function paymentRow(
+  payment: Extract<MiseMutation, { type: "pay_order" }>["payment"],
+  orderId: string,
+) {
   return {
     id: payment.id,
     order_id: orderId,
@@ -108,7 +107,9 @@ function unitSettingsRow(unit: Extract<MiseMutation, { type: "update_unit_settin
   };
 }
 
-function ingredientRow(ingredient: Extract<MiseMutation, { type: "create_ingredient" }>["ingredient"]) {
+function ingredientRow(
+  ingredient: Extract<MiseMutation, { type: "create_ingredient" }>["ingredient"],
+) {
   return {
     id: ingredient.id,
     unit_id: ingredient.unitId,
@@ -133,7 +134,10 @@ function userProfileRow(
 }
 
 function deliveryAvailabilityRow(
-  availability: Extract<MiseMutation, { type: "update_delivery_item_availability" }>["availability"],
+  availability: Extract<
+    MiseMutation,
+    { type: "update_delivery_item_availability" }
+  >["availability"],
 ) {
   return {
     id: availability.id,
@@ -167,6 +171,19 @@ function ensureUnit(unitId: string, profile: AuthenticatedProfile) {
   }
 }
 
+function channelPermission(channel: string): Permission {
+  if (channel === "table") return "manage_table_orders";
+  if (channel === "delivery") return "manage_delivery_orders";
+
+  return "manage_counter_orders";
+}
+
+function requireChannelAccess(profile: AuthenticatedProfile, channel: string) {
+  if (!hasPermission(profile.role, channelPermission(channel))) {
+    throw new AccessError("Perfil sem permissao para este canal de venda", 403);
+  }
+}
+
 async function assertRows(
   client: SupabaseClient,
   label: string,
@@ -196,11 +213,7 @@ async function assertOrderAccess(
 ) {
   const rows = (await must(
     "orders access",
-    client
-      .from("orders")
-      .select("id, channel")
-      .eq("id", orderId)
-      .eq("unit_id", profile.unitId),
+    client.from("orders").select("id, channel").eq("id", orderId).eq("unit_id", profile.unitId),
   )) as Array<{ id: string; channel: string }>;
 
   if (rows.length !== 1) {
@@ -213,10 +226,7 @@ async function assertOrderAccess(
 async function getCommercialState(client: SupabaseClient, unitId: string) {
   const units = (await must(
     "unit commercial state",
-    client
-      .from("restaurant_units")
-      .select("id, organization_id, fiscal_enabled")
-      .eq("id", unitId),
+    client.from("restaurant_units").select("id, organization_id, fiscal_enabled").eq("id", unitId),
   )) as Array<{
     id: string;
     organization_id: string;
@@ -229,10 +239,7 @@ async function getCommercialState(client: SupabaseClient, unitId: string) {
 
   const organizations = (await must(
     "organization commercial state",
-    client
-      .from("organizations")
-      .select("id, plan_code")
-      .eq("id", units[0].organization_id),
+    client.from("organizations").select("id, plan_code").eq("id", units[0].organization_id),
   )) as Array<{ id: string; plan_code: string | null }>;
 
   if (organizations.length !== 1) {
@@ -250,9 +257,7 @@ async function getCommercialState(client: SupabaseClient, unitId: string) {
     typeof modulesRow === "object" &&
     "enabled_modules" in modulesRow &&
     Array.isArray(modulesRow.enabled_modules)
-      ? modulesRow.enabled_modules.filter(
-          (item): item is string => typeof item === "string",
-        )
+      ? modulesRow.enabled_modules.filter((item): item is string => typeof item === "string")
       : [];
 
   return {
@@ -262,19 +267,13 @@ async function getCommercialState(client: SupabaseClient, unitId: string) {
   };
 }
 
-function requirePlanFeature(
-  planCode: string,
-  feature: PlanFeature,
-  message: string,
-) {
+function requirePlanFeature(planCode: string, feature: PlanFeature, message: string) {
   if (!hasPlanFeature(planCode, feature)) {
     throw new AccessError(message, 403);
   }
 }
 
-function requireDeliveryAccess(
-  commercialState: { planCode: string; enabledModules: string[] },
-) {
+function requireDeliveryAccess(commercialState: { planCode: string; enabledModules: string[] }) {
   if (
     !hasPlanFeature(commercialState.planCode, "internalDelivery") &&
     !hasEnabledModule(commercialState.enabledModules, "delivery_site")
@@ -320,6 +319,7 @@ async function authorizeMutation(
   switch (mutation.type) {
     case "create_order": {
       ensureUnit(mutation.order.unitId, profile);
+      requireChannelAccess(profile, mutation.order.channel);
       if (mutation.order.channel === "delivery") {
         requireDeliveryAccess(commercialState);
       }
@@ -356,6 +356,7 @@ async function authorizeMutation(
     }
     case "append_order_items": {
       const order = await assertOrderAccess(client, mutation.orderId, profile);
+      requireChannelAccess(profile, order.channel);
       if (order.channel === "delivery") {
         requireDeliveryAccess(commercialState);
       }
@@ -379,6 +380,10 @@ async function authorizeMutation(
     }
     case "update_order_status": {
       const order = await assertOrderAccess(client, mutation.orderId, profile);
+
+      if (!hasPermission(profile.role, "manage_kitchen")) {
+        requireChannelAccess(profile, order.channel);
+      }
 
       if (
         order.channel !== "delivery" &&
@@ -493,6 +498,9 @@ async function authorizeMutation(
       break;
     }
     case "create_user_profile": {
+      if (!canAssignRole(profile.role, mutation.profile.role)) {
+        throw new AccessError("Voce nao pode criar um usuario com este cargo", 403);
+      }
       if (mutation.profile.role === "kitchen") {
         requirePlanFeature(
           commercialState.planCode,
@@ -512,7 +520,10 @@ async function insertMovements(
 ) {
   if (movements.length === 0) return;
 
-  await must("inventory_movements", client.from("inventory_movements").insert(movementRows(movements)));
+  await must(
+    "inventory_movements",
+    client.from("inventory_movements").insert(movementRows(movements)),
+  );
   await deductLotsForMovements(client, movements);
 }
 
@@ -524,7 +535,7 @@ async function deductLotsForMovements(
     if (movement.quantity >= 0) continue;
 
     let remaining = Math.abs(movement.quantity);
-    const lots = await must(
+    const lots = (await must(
       "inventory_lots select",
       client
         .from("inventory_lots")
@@ -532,7 +543,7 @@ async function deductLotsForMovements(
         .eq("ingredient_id", movement.ingredientId)
         .gt("quantity", 0)
         .order("expires_at", { ascending: true }),
-    ) as DbLot[];
+    )) as DbLot[];
 
     for (const lot of lots) {
       if (remaining <= 0) break;
@@ -563,10 +574,7 @@ async function handleMutation(client: SupabaseClient, mutation: MiseMutation) {
       if (mutation.order.tableId) {
         await must(
           "dining_tables",
-          client
-            .from("dining_tables")
-            .update({ status: "open" })
-            .eq("id", mutation.order.tableId),
+          client.from("dining_tables").update({ status: "open" }).eq("id", mutation.order.tableId),
         );
       }
       break;
@@ -582,10 +590,7 @@ async function handleMutation(client: SupabaseClient, mutation: MiseMutation) {
     case "update_order_status": {
       await must(
         "orders",
-        client
-          .from("orders")
-          .update({ status: mutation.status })
-          .eq("id", mutation.orderId),
+        client.from("orders").update({ status: mutation.status }).eq("id", mutation.orderId),
       );
       break;
     }
@@ -623,10 +628,11 @@ async function handleMutation(client: SupabaseClient, mutation: MiseMutation) {
     case "update_delivery_item_availability": {
       await must(
         "delivery_catalog_availability",
-        client.from("delivery_catalog_availability").upsert(
-          deliveryAvailabilityRow(mutation.availability),
-          { onConflict: "unit_id,item_id" },
-        ),
+        client
+          .from("delivery_catalog_availability")
+          .upsert(deliveryAvailabilityRow(mutation.availability), {
+            onConflict: "unit_id,item_id",
+          }),
       );
       break;
     }
@@ -791,10 +797,7 @@ export async function POST(request: Request) {
 
     return Response.json(
       {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Nao foi possivel persistir a operacao",
+        error: error instanceof Error ? error.message : "Nao foi possivel persistir a operacao",
       },
       { status },
     );

@@ -67,8 +67,8 @@ where id = '00000000-0000-4000-8000-000000000001';
 insert into public.organizations (id, name, logo_url, plan_code, plan_price, enabled_modules)
 values (
   '00000000-0000-4000-8000-000000000001',
-  'Pizza e Cia',
-  '/logos/pizza-e-cia.svg',
+  'Casa Aurora',
+  '/logos/casa-aurora.svg',
   'essential',
   59.90,
   array['delivery_site', 'whatsapp_status']
@@ -78,9 +78,9 @@ insert into public.restaurant_units (id, organization_id, name, city, neighborho
 values (
   '00000000-0000-4000-8000-000000000101',
   '00000000-0000-4000-8000-000000000001',
-  'Pizza e Cia Ponta Verde',
-  'Maceio',
-  'Ponta Verde',
+  'Casa Aurora Centro',
+  'Cidade demonstrativa',
+  'Centro',
   false
 );
 
@@ -99,8 +99,8 @@ values
 
 insert into public.customers (id, unit_id, name, phone, neighborhood)
 values
-  ('00000000-0000-4000-8000-000000000401', '00000000-0000-4000-8000-000000000101', 'Maria Eduarda', '+5582999991111', 'Jatiuca'),
-  ('00000000-0000-4000-8000-000000000402', '00000000-0000-4000-8000-000000000101', 'Victor Lima', '+5582999992222', 'Ponta Verde');
+  ('00000000-0000-4000-8000-000000000401', '00000000-0000-4000-8000-000000000101', 'Maria Eduarda', '+5511999991111', 'Bela Vista'),
+  ('00000000-0000-4000-8000-000000000402', '00000000-0000-4000-8000-000000000101', 'Victor Lima', '+5511999992222', 'Centro');
 
 insert into public.ingredients (id, unit_id, name, measure, average_cost, minimum_stock)
 values
@@ -118,12 +118,17 @@ values
   ('00000000-0000-4000-8000-000000000602', '00000000-0000-4000-8000-000000000502', 'Ceasa', 'MOL-0501', 13.5, '2026-05-09', '2026-05-01'),
   ('00000000-0000-4000-8000-000000000603', '00000000-0000-4000-8000-000000000503', 'Laticinio Sertao', 'MUS-0501', 8, '2026-05-06', '2026-05-01'),
   ('00000000-0000-4000-8000-000000000604', '00000000-0000-4000-8000-000000000504', 'Casa das Carnes', 'CAL-0429', 7.2, '2026-05-08', '2026-04-29'),
-  ('00000000-0000-4000-8000-000000000605', '00000000-0000-4000-8000-000000000505', 'Avicola Ponta Verde', 'FRG-0502', 6.4, '2026-05-07', '2026-05-02'),
+  ('00000000-0000-4000-8000-000000000605', '00000000-0000-4000-8000-000000000505', 'Distribuidora Regional', 'FRG-0502', 6.4, '2026-05-07', '2026-05-02'),
   ('00000000-0000-4000-8000-000000000606', '00000000-0000-4000-8000-000000000506', 'Distribuidora Sul', 'CAT-0428', 4.8, '2026-05-12', '2026-04-28'),
   ('00000000-0000-4000-8000-000000000607', '00000000-0000-4000-8000-000000000507', 'Casa das Carnes', 'PEP-0501', 3, '2026-05-07', '2026-05-01');
 
 insert into public.products (id, unit_id, name, category, price, active, preparation_area)
 values
+  ('00000000-0000-4000-8000-000000000713', '00000000-0000-4000-8000-000000000101', 'Prato executivo de frango grelhado', 'Pratos', 28.90, true, 'kitchen'),
+  ('00000000-0000-4000-8000-000000000714', '00000000-0000-4000-8000-000000000101', 'Hamburguer artesanal da casa', 'Lanches', 26.90, true, 'kitchen'),
+  ('00000000-0000-4000-8000-000000000715', '00000000-0000-4000-8000-000000000101', 'Salada fresca da casa', 'Pratos', 22.90, true, 'kitchen'),
+  ('00000000-0000-4000-8000-000000000716', '00000000-0000-4000-8000-000000000101', 'Porcao de batata crocante', 'Porcoes', 18.90, true, 'kitchen'),
+  ('00000000-0000-4000-8000-000000000717', '00000000-0000-4000-8000-000000000101', 'Cafe espresso', 'Bebidas quentes', 6.00, true, 'bar'),
   ('00000000-0000-4000-8000-000000000701', '00000000-0000-4000-8000-000000000101', 'Pizza brotinho - monte sua', 'Pizzas', 20.00, true, 'kitchen'),
   ('00000000-0000-4000-8000-000000000702', '00000000-0000-4000-8000-000000000101', 'Pizza grande - monte sua', 'Pizzas', 45.00, true, 'kitchen'),
   ('00000000-0000-4000-8000-000000000704', '00000000-0000-4000-8000-000000000101', 'Coca-Cola lata 350 ml', 'Refrigerantes', 7.00, true, 'bar'),

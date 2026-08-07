@@ -65,11 +65,7 @@ function stringArrayValue(row: DbRow, key: string) {
     : [];
 }
 
-async function selectRows(
-  client: SupabaseClient,
-  table: string,
-  select = "*",
-) {
+async function selectRows(client: SupabaseClient, table: string, select = "*") {
   const { data, error } = await client.from(table).select(select);
 
   if (error) {
@@ -95,11 +91,7 @@ async function selectRowsEq(
   return (data ?? []) as unknown as DbRow[];
 }
 
-async function selectOptionalRows(
-  client: SupabaseClient,
-  table: string,
-  select = "*",
-) {
+async function selectOptionalRows(client: SupabaseClient, table: string, select = "*") {
   const { data, error } = await client.from(table).select(select);
 
   if (error) return [];
@@ -185,7 +177,7 @@ function organizationLogoUrl(row: DbRow) {
   const logoUrl = optionalString(row, "logo_url");
 
   if (logoUrl) return logoUrl;
-  if (stringValue(row, "name") === "Pizza e Cia") return "/logos/pizza-e-cia.svg";
+  if (stringValue(row, "name") === "Casa Aurora") return "/logos/casa-aurora.svg";
 
   return undefined;
 }
@@ -208,16 +200,8 @@ function mapOrder(
     customerId: optionalString(row, "customer_id"),
     deliveryFee: numberValue(row, "delivery_fee"),
     discount: numberValue(row, "discount"),
-    fiscalStatus: stringValue(
-      row,
-      "fiscal_status",
-      "disabled",
-    ) as Order["fiscalStatus"],
-    whatsappStatus: stringValue(
-      row,
-      "whatsapp_status",
-      "not_sent",
-    ) as Order["whatsappStatus"],
+    fiscalStatus: stringValue(row, "fiscal_status", "disabled") as Order["fiscalStatus"],
+    whatsappStatus: stringValue(row, "whatsapp_status", "not_sent") as Order["whatsappStatus"],
     items: (itemsByOrder[orderId] ?? []).map<OrderItem>((item) => ({
       id: stringValue(item, "id"),
       productId: stringValue(item, "product_id"),
@@ -256,7 +240,11 @@ function mapDeliveryDetail(row: DbRow): DeliveryOrderDetail {
     number: optionalString(row, "number"),
     complement: optionalString(row, "complement"),
     reference: optionalString(row, "reference"),
-    paymentMethod: stringValue(row, "payment_method", "pix") as DeliveryOrderDetail["paymentMethod"],
+    paymentMethod: stringValue(
+      row,
+      "payment_method",
+      "pix",
+    ) as DeliveryOrderDetail["paymentMethod"],
     changeFor,
     whatsappOptIn: booleanValue(row, "whatsapp_opt_in", true),
     etaMin: numberValue(row, "eta_min", 35),
@@ -392,11 +380,7 @@ function mapMiseData({
           openedAt: stringValue(cashRows[0], "opened_at"),
           openingAmount: numberValue(cashRows[0], "opening_amount"),
           expectedAmount: numberValue(cashRows[0], "expected_amount"),
-          status: stringValue(
-            cashRows[0],
-            "status",
-            "open",
-          ) as CashSession["status"],
+          status: stringValue(cashRows[0], "status", "open") as CashSession["status"],
         }
       : demoData.cashSession,
     movements: movementRows.map<InventoryMovement>((row) => ({
@@ -404,11 +388,7 @@ function mapMiseData({
       unitId: stringValue(row, "unit_id"),
       ingredientId: stringValue(row, "ingredient_id"),
       orderId: optionalString(row, "order_id"),
-      type: stringValue(
-        row,
-        "type",
-        "receipt",
-      ) as InventoryMovement["type"],
+      type: stringValue(row, "type", "receipt") as InventoryMovement["type"],
       quantity: numberValue(row, "quantity"),
       costImpact: numberValue(row, "cost_impact"),
       reason: stringValue(row, "reason"),
@@ -472,14 +452,13 @@ export async function getMiseDataForUnit(unitId: string): Promise<MiseDataResult
   const ingredientIds = ingredientRows.map((row) => stringValue(row, "id"));
   const productIds = productRows.map((row) => stringValue(row, "id"));
   const orderIds = orderRows.map((row) => stringValue(row, "id"));
-  const [lotRows, recipeRows, orderItemRows, deliveryDetailRows, paymentRows] =
-    await Promise.all([
-      selectRowsIn(client, "inventory_lots", "ingredient_id", ingredientIds),
-      selectRowsIn(client, "recipe_items", "product_id", productIds),
-      selectRowsIn(client, "order_items", "order_id", orderIds),
-      selectOptionalRowsIn(client, "delivery_order_details", "order_id", orderIds),
-      selectRowsIn(client, "payments", "order_id", orderIds),
-    ]);
+  const [lotRows, recipeRows, orderItemRows, deliveryDetailRows, paymentRows] = await Promise.all([
+    selectRowsIn(client, "inventory_lots", "ingredient_id", ingredientIds),
+    selectRowsIn(client, "recipe_items", "product_id", productIds),
+    selectRowsIn(client, "order_items", "order_id", orderIds),
+    selectOptionalRowsIn(client, "delivery_order_details", "order_id", orderIds),
+    selectRowsIn(client, "payments", "order_id", orderIds),
+  ]);
 
   return {
     data: mapMiseData({
@@ -657,11 +636,7 @@ export async function getMiseData(): Promise<MiseDataResult> {
             openedAt: stringValue(cashRows[0], "opened_at"),
             openingAmount: numberValue(cashRows[0], "opening_amount"),
             expectedAmount: numberValue(cashRows[0], "expected_amount"),
-            status: stringValue(
-              cashRows[0],
-              "status",
-              "open",
-            ) as CashSession["status"],
+            status: stringValue(cashRows[0], "status", "open") as CashSession["status"],
           }
         : demoData.cashSession,
       movements: movementRows.map<InventoryMovement>((row) => ({
@@ -669,11 +644,7 @@ export async function getMiseData(): Promise<MiseDataResult> {
         unitId: stringValue(row, "unit_id"),
         ingredientId: stringValue(row, "ingredient_id"),
         orderId: optionalString(row, "order_id"),
-        type: stringValue(
-          row,
-          "type",
-          "receipt",
-        ) as InventoryMovement["type"],
+        type: stringValue(row, "type", "receipt") as InventoryMovement["type"],
         quantity: numberValue(row, "quantity"),
         costImpact: numberValue(row, "cost_impact"),
         reason: stringValue(row, "reason"),
@@ -683,16 +654,8 @@ export async function getMiseData(): Promise<MiseDataResult> {
         id: stringValue(row, "id"),
         unitId: stringValue(row, "unit_id"),
         name: stringValue(row, "name"),
-        category: stringValue(
-          row,
-          "category",
-          "utility",
-        ) as WhatsAppTemplate["category"],
-        status: stringValue(
-          row,
-          "status",
-          "draft",
-        ) as WhatsAppTemplate["status"],
+        category: stringValue(row, "category", "utility") as WhatsAppTemplate["category"],
+        status: stringValue(row, "status", "draft") as WhatsAppTemplate["status"],
         monthlyPrice: numberValue(row, "monthly_price"),
       })),
     };

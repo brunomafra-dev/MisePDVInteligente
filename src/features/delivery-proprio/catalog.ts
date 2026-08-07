@@ -48,26 +48,26 @@ export type DeliveryZone = {
 };
 
 export const deliveryStore = {
-  slug: "pizza-e-cia",
-  name: "Pizza e Cia",
-  brandLine: "Pastel, hamburgueria e pizzaria",
-  logoUrl: "/logos/pizza-e-cia.svg",
-  phoneDisplay: "82 98899-8090",
-  whatsapp: "5582988998090",
-  instagram: "@pastelecia_",
-  address: "Amelia Rosa, Maceio - AL",
+  slug: "casa-aurora",
+  name: "Casa Aurora",
+  brandLine: "Cozinha brasileira, lanches e pizzas",
+  logoUrl: "/logos/casa-aurora.svg",
+  phoneDisplay: "Atendimento digital",
+  whatsapp: "",
+  instagram: "@casaaurora.demo",
+  address: "Unidade demonstrativa - Centro",
   minOrder: 15,
   defaultEtaMin: 35,
   defaultEtaMax: 55,
 };
 
 export const deliveryZones: DeliveryZone[] = [
-  { id: "amelia-rosa", label: "Amelia Rosa", fee: 6, etaMin: 30, etaMax: 45 },
-  { id: "jatiuca", label: "Jatiuca", fee: 6, etaMin: 35, etaMax: 50 },
-  { id: "ponta-verde", label: "Ponta Verde", fee: 8, etaMin: 40, etaMax: 55 },
-  { id: "mangabeiras", label: "Mangabeiras", fee: 8, etaMin: 40, etaMax: 60 },
-  { id: "pajucara", label: "Pajucara", fee: 8, etaMin: 45, etaMax: 60 },
-  { id: "poco", label: "Poco", fee: 8, etaMin: 45, etaMax: 65 },
+  { id: "centro", label: "Centro", fee: 5, etaMin: 25, etaMax: 40 },
+  { id: "bela-vista", label: "Bela Vista", fee: 6, etaMin: 30, etaMax: 45 },
+  { id: "vila-nova", label: "Vila Nova", fee: 7, etaMin: 35, etaMax: 50 },
+  { id: "jardins", label: "Jardins", fee: 8, etaMin: 40, etaMax: 55 },
+  { id: "estacao", label: "Estacao", fee: 8, etaMin: 40, etaMax: 60 },
+  { id: "universitario", label: "Universitario", fee: 9, etaMin: 45, etaMax: 65 },
 ];
 
 export const pizzaDeliverySizes: Record<
@@ -198,24 +198,21 @@ export const pizzaDeliveryFlavors: PizzaDeliveryFlavor[] = [
   {
     id: "frango-caipira",
     name: "Frango caipira",
-    description:
-      "Molho de tomate, mussarela, frango desfiado, bacon, milho verde e oregano.",
+    description: "Molho de tomate, mussarela, frango desfiado, bacon, milho verde e oregano.",
     group: "especial",
     prices: { brotinho: 25, grande: 50 },
   },
   {
     id: "baiana",
     name: "Baiana",
-    description:
-      "Molho de tomate, mussarela, calabresa, pimenta calabresa, cebola e oregano.",
+    description: "Molho de tomate, mussarela, calabresa, pimenta calabresa, cebola e oregano.",
     group: "especial",
     prices: { brotinho: 25, grande: 50 },
   },
   {
     id: "quatro-queijos",
     name: "4 queijos",
-    description:
-      "Molho de tomate, mussarela, provolone, parmesao, catupiry e oregano.",
+    description: "Molho de tomate, mussarela, provolone, parmesao, catupiry e oregano.",
     group: "especial",
     prices: { brotinho: 25, grande: 50 },
   },
@@ -243,8 +240,7 @@ export const pizzaDeliveryFlavors: PizzaDeliveryFlavor[] = [
   {
     id: "dos-nunes",
     name: "Dos Nunes",
-    description:
-      "Molho de tomate, mussarela, file de alcatra em cubos, catupiry e oregano.",
+    description: "Molho de tomate, mussarela, file de alcatra em cubos, catupiry e oregano.",
     group: "premium",
     prices: { brotinho: 25, grande: 52 },
   },
@@ -259,16 +255,14 @@ export const pizzaDeliveryFlavors: PizzaDeliveryFlavor[] = [
   {
     id: "carne-de-sol",
     name: "Carne de sol",
-    description:
-      "Molho de tomate, mussarela, carne de sol, tomate, cebola e oregano.",
+    description: "Molho de tomate, mussarela, carne de sol, tomate, cebola e oregano.",
     group: "premium",
     prices: { brotinho: 25, grande: 52 },
   },
   {
     id: "frango-catupiry-bacon",
     name: "Frango com catupiry e bacon",
-    description:
-      "Molho de tomate, mussarela, frango desfiado, bacon em cubos e catupiry.",
+    description: "Molho de tomate, mussarela, frango desfiado, bacon em cubos e catupiry.",
     group: "premium",
     prices: { brotinho: 25, grande: 52 },
   },
@@ -409,19 +403,9 @@ export const deliveryCatalogSections: DeliveryCatalogSection[] = [
         "Pastel chines carne de sol com catupiry",
         10,
       ),
-      item(
-        "pastel-chines-camarao-catupiry",
-        "pastels",
-        "Pastel chines camarao com catupiry",
-        10,
-      ),
+      item("pastel-chines-camarao-catupiry", "pastels", "Pastel chines camarao com catupiry", 10),
       item("pastel-chines-legumes", "pastels", "Pastel chines legumes", 10),
-      item(
-        "pastel-chines-banana-doce",
-        "pastels",
-        "Pastel chines banana com doce de leite",
-        10,
-      ),
+      item("pastel-chines-banana-doce", "pastels", "Pastel chines banana com doce de leite", 10),
       item("pastel-chines-romeu", "pastels", "Pastel chines Romeu e Julieta", 10),
       item("pastel-japones-queijo", "pastels", "Pastel japones queijo", 11),
       item("pastel-japones-misto", "pastels", "Pastel japones misto", 11),
@@ -517,24 +501,22 @@ export const deliveryCatalogSections: DeliveryCatalogSection[] = [
     label: "Sucos",
     subtitle: "400 ml, 500 ml e 770 ml",
     items: [
-      ...["caldo-cana", "acerola", "caja", "caju", "laranja", "limao"].flatMap(
-        (slug) => {
-          const names: Record<string, string> = {
-            "caldo-cana": "Caldo de cana",
-            acerola: "Acerola",
-            caja: "Caja",
-            caju: "Caju",
-            laranja: "Laranja",
-            limao: "Limao",
-          };
+      ...["caldo-cana", "acerola", "caja", "caju", "laranja", "limao"].flatMap((slug) => {
+        const names: Record<string, string> = {
+          "caldo-cana": "Caldo de cana",
+          acerola: "Acerola",
+          caja: "Caja",
+          caju: "Caju",
+          laranja: "Laranja",
+          limao: "Limao",
+        };
 
-          return [
-            item(`suco-${slug}-400`, "juices", `${names[slug]} 400 ml`, 8, undefined, "bar"),
-            item(`suco-${slug}-500`, "juices", `${names[slug]} 500 ml`, 10, undefined, "bar"),
-            item(`suco-${slug}-770`, "juices", `${names[slug]} 770 ml`, 12, undefined, "bar"),
-          ];
-        },
-      ),
+        return [
+          item(`suco-${slug}-400`, "juices", `${names[slug]} 400 ml`, 8, undefined, "bar"),
+          item(`suco-${slug}-500`, "juices", `${names[slug]} 500 ml`, 10, undefined, "bar"),
+          item(`suco-${slug}-770`, "juices", `${names[slug]} 770 ml`, 12, undefined, "bar"),
+        ];
+      }),
     ],
   },
   {
@@ -574,10 +556,7 @@ export function getPizzaSizeFromItemId(itemId: string): PizzaDeliverySizeId | nu
   return null;
 }
 
-export function calculatePizzaDeliveryPrice(
-  sizeId: PizzaDeliverySizeId,
-  flavorIds: string[],
-) {
+export function calculatePizzaDeliveryPrice(sizeId: PizzaDeliverySizeId, flavorIds: string[]) {
   const prices = flavorIds
     .map((flavorId) => getPizzaFlavor(flavorId)?.prices[sizeId] ?? 0)
     .filter((price) => price > 0);
@@ -587,14 +566,9 @@ export function calculatePizzaDeliveryPrice(
   return Math.max(...prices);
 }
 
-export function buildPizzaDeliveryName(
-  sizeId: PizzaDeliverySizeId,
-  flavorIds: string[],
-) {
+export function buildPizzaDeliveryName(sizeId: PizzaDeliverySizeId, flavorIds: string[]) {
   const size = pizzaDeliverySizes[sizeId];
-  const flavors = flavorIds
-    .map((flavorId) => getPizzaFlavor(flavorId)?.name)
-    .filter(Boolean);
+  const flavors = flavorIds.map((flavorId) => getPizzaFlavor(flavorId)?.name).filter(Boolean);
 
   return `${size.label} ${flavors.join(" / ")}`;
 }

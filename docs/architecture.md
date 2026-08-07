@@ -1,6 +1,6 @@
 # Mise Architecture
 
-Mise is a web-first restaurant operating system for local pilots in Maceio.
+Mise is a web-first restaurant operating system for independent food-service operations.
 
 ## V1 Modules
 
@@ -16,6 +16,7 @@ Mise is a web-first restaurant operating system for local pilots in Maceio.
 ## Routing
 
 - `/`: authenticated Mise app.
+- `/delivery/casa-aurora`: public delivery demo for the fictional Casa Aurora restaurant.
 - `/site`: public landing page.
 - `/suporte`: public support page and support boundaries.
 - `/termos-de-uso`, `/politica-de-privacidade`, `/politica-de-cookies`, `/acordo-de-tratamento-de-dados`: public legal drafts for pre-launch review.
@@ -23,9 +24,11 @@ Mise is a web-first restaurant operating system for local pilots in Maceio.
 
 ## Data Strategy
 
-The UI attempts to load Supabase data server-side when env vars are present. If env vars are missing, RLS blocks the read, or the database has not been seeded, it falls back to `src/lib/demo-data.ts`. Run `supabase/schema.sql` first and `supabase/seed.sql` second to load the pilot dataset.
+The operational UI requires Supabase authentication and loads data through server routes. Public/demo surfaces may fall back to `src/lib/demo-data.ts` when their data source is unavailable. Run `supabase/schema.sql` first and `supabase/seed.sql` second to load the fictional Casa Aurora dataset.
 
 Organizations store `logo_url`, `plan_code` and `plan_price`. The code-defined feature catalog decides which modules are visible and usable for each plan; price alone is not treated as a permission model. Restaurant Admin screens can edit operational identity, users and unit data, but cannot self-change plan, price or fiscal enablement.
+
+Role permissions are centralized in `src/lib/access-control.ts` and enforced in both navigation and server mutations. Server enforcement is authoritative. Cashier, kitchen and stock payloads are reduced before leaving the API.
 
 ## Commercial Defaults
 
