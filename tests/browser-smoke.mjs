@@ -53,7 +53,7 @@ async function cleanupSmokeData() {
     .from("order_items")
     .select("order_id")
     .in("order_id", candidateIds)
-    .eq("custom_name", "Grande 8 fatias Mussarela");
+    .eq("product_id", "00000000-0000-4000-8000-000000000703");
   const orderIds = [...new Set((testItems ?? []).map((item) => item.order_id))];
 
   if (orderIds.length === 0) return;
@@ -240,7 +240,7 @@ async function verifyMobile(browser) {
     .getByRole("button", { name: /^Bancada$/ })
     .first()
     .click();
-  await page.getByRole("button", { name: /^Adicionar pizza$/ }).click();
+  await page.getByRole("button", { name: /^Adicionar Boeuf bourguignon/i }).click();
   await page.getByRole("button", { name: /^Abrir pedido$/ }).click();
   await page.waitForTimeout(300);
   const counterLaunchWorks = (await page.locator("body").innerText()).includes("Bancada / balcao");
@@ -259,8 +259,8 @@ async function verifyMobile(browser) {
     .first()
     .click();
   await page.waitForTimeout(300);
-  const pizzaBuilderVisible = await page
-    .getByText(/Monte sua pizza/i)
+  const bistroCatalogVisible = await page
+    .getByText(/Boeuf bourguignon/i)
     .first()
     .isVisible();
   await page
@@ -279,7 +279,7 @@ async function verifyMobile(browser) {
     .getByRole("button", { name: /^Abrir mesa$/ })
     .first()
     .click();
-  await page.getByRole("button", { name: /^Adicionar pizza$/ }).click();
+  await page.getByRole("button", { name: /^Adicionar Boeuf bourguignon/i }).click();
   await page.getByRole("button", { name: /^Abrir pedido$/ }).click();
   await page.waitForTimeout(300);
 
@@ -387,7 +387,7 @@ async function verifyMobile(browser) {
     kitchenHasRealOrder,
     serviceHasRealTable,
     serviceClosedAfterReload,
-    pizzaBuilderVisible,
+    bistroCatalogVisible,
     catalogFormsVisible,
     stockIsFocused,
     movementPopupVisible,
@@ -447,9 +447,9 @@ async function verifyPublicDelivery(browser) {
     await guestButton.first().click();
   }
 
-  await page.getByRole("button", { name: /^Pratos$/ }).click();
+  await page.getByRole("button", { name: /^Entradas$/ }).click();
   await page
-    .getByRole("button", { name: /Frango grelhado R\$/ })
+    .getByRole("button", { name: /Croquetes de costela R\$/ })
     .first()
     .click();
   await page.getByRole("button", { name: /Ver sacola/i }).click();
@@ -516,7 +516,7 @@ if (
   !delivery.checkoutVisible ||
   mobile.horizontalOverflow ||
   !mobile.supabaseSourceVisible ||
-  !mobile.pizzaBuilderVisible ||
+  !mobile.bistroCatalogVisible ||
   !mobile.deliveryPanelLoads ||
   !mobile.serviceStartsClosed ||
   !mobile.counterLaunchWorks ||

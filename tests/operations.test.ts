@@ -24,15 +24,8 @@ test("calculates order totals with delivery, discount and remaining amount", () 
     openedAt: "2026-05-03T12:00:00-03:00",
     customerId: "cust-maria",
     items: [
-      {
-        id: "item-test-1",
-        productId: "prd-pizza-grande",
-        quantity: 1,
-        name: "Grande 8 fatias Sertaneja",
-        unitPrice: 52,
-        notes: "8 fatias. Sem adicionais.",
-      },
-      { id: "item-test-2", productId: "prd-suco-uva", quantity: 1 },
+      { id: "item-test-1", productId: "prd-boeuf", quantity: 1 },
+      { id: "item-test-2", productId: "prd-taca-malbec", quantity: 1 },
     ],
     deliveryFee: 8,
     discount: 5,
@@ -43,21 +36,21 @@ test("calculates order totals with delivery, discount and remaining amount", () 
 
   const totals = calculateOrderTotals(order, demoData.products);
 
-  assert.equal(totals.subtotal, 67);
+  assert.equal(totals.subtotal, 98);
   assert.equal(totals.deliveryFee, 8);
   assert.equal(totals.discount, 5);
-  assert.equal(totals.total, 70);
-  assert.equal(totals.remaining, 70);
+  assert.equal(totals.total, 101);
+  assert.equal(totals.remaining, 101);
 });
 
 test("calculates recipe CMV from ficha tecnica", () => {
-  const product = demoData.products.find((candidate) => candidate.id === "prd-pizza-grande");
+  const product = demoData.products.find((candidate) => candidate.id === "prd-boeuf");
   assert.ok(product);
 
   const cost = calculateRecipeCost(product, demoData.ingredients, demoData.recipe);
 
-  assert.equal(Number(cost.cost.toFixed(2)), 18.48);
-  assert.equal(Number(cost.cmv.toFixed(4)), 0.4107);
+  assert.equal(Number(cost.cost.toFixed(2)), 20.23);
+  assert.equal(Number(cost.cmv.toFixed(4)), 0.2933);
 });
 
 test("generates stock movements for an order using recipe quantities", () => {
@@ -70,7 +63,7 @@ test("generates stock movements for an order using recipe quantities", () => {
     paymentStatus: "unpaid",
     openedAt: "2026-05-03T12:00:00-03:00",
     tableId: "table-1",
-    items: [{ id: "item-test-3", productId: "prd-pizza-grande", quantity: 1 }],
+    items: [{ id: "item-test-3", productId: "prd-boeuf", quantity: 1 }],
     deliveryFee: 0,
     discount: 0,
     payments: [],
@@ -84,35 +77,35 @@ test("generates stock movements for an order using recipe quantities", () => {
     demoData.ingredients,
     "2026-05-03T12:00:00-03:00",
   );
-  const cheese = movements.find((movement) => movement.ingredientId === "ing-mussarela");
+  const beef = movements.find((movement) => movement.ingredientId === "ing-acem");
 
-  assert.ok(cheese);
-  assert.equal(cheese.quantity, -0.42);
-  assert.equal(Number(cheese.costImpact.toFixed(2)), 14.28);
+  assert.ok(beef);
+  assert.equal(beef.quantity, -0.24);
+  assert.equal(Number(beef.costImpact.toFixed(2)), 9.12);
 });
 
 test("flags low stock and near expiry lots", () => {
-  const cheeseLot = demoData.lots.find((lot) => lot.ingredientId === "ing-mussarela");
-  assert.ok(cheeseLot);
-  const cheeseExpiry = new Date(`${cheeseLot.expiresAt}T12:00:00-03:00`);
+  const fishLot = demoData.lots.find((lot) => lot.ingredientId === "ing-peixe-branco");
+  assert.ok(fishLot);
+  const fishExpiry = new Date(`${fishLot.expiresAt}T12:00:00-03:00`);
   const positions = calculateStockPositions(
     demoData.ingredients,
     demoData.lots,
-    new Date(cheeseExpiry.getTime() - 3 * 86_400_000),
+    new Date(fishExpiry.getTime() - 2 * 86_400_000),
   );
-  const cheese = positions.find((position) => position.ingredient.id === "ing-mussarela");
+  const fish = positions.find((position) => position.ingredient.id === "ing-peixe-branco");
 
-  assert.ok(cheese);
-  assert.equal(cheese.status, "low");
-  assert.equal(cheese.closestExpiryDays, 3);
+  assert.ok(fish);
+  assert.equal(fish.status, "low");
+  assert.equal(fish.closestExpiryDays, 2);
 });
 
 test("closes cash session by payment method", () => {
   const paidOrders = demoData.orders.filter((order) => order.status === "paid");
   const closing = closeCashSession(demoData.cashSession, paidOrders, demoData.products);
 
-  assert.equal(closing.salesTotal, 26.5);
-  assert.equal(closing.byMethod.pix, 26.5);
+  assert.equal(closing.salesTotal, 98);
+  assert.equal(closing.byMethod.pix, 98);
   assert.equal(closing.expectedDrawer, 150);
 });
 

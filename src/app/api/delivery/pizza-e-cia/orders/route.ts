@@ -61,11 +61,24 @@ const deliveryOrderSchema = z
       .optional(),
     paymentMethod: z.enum(["pix", "cash", "credit", "debit"]),
     changeFor: moneyField(10_000).optional(),
+    ageConfirmed: z.boolean().default(false),
     whatsappOptIn: z.boolean().default(true),
     notes: optionalTextField(240),
   })
   .strict()
   .superRefine((value, ctx) => {
+    const containsAlcohol = value.items.some(
+      (item) => getDeliveryCatalogItem(item.itemId)?.alcoholic === true,
+    );
+
+    if (containsAlcohol && !value.ageConfirmed) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["ageConfirmed"],
+        message: "A compra de bebida alcoolica exige confirmacao de maioridade",
+      });
+    }
+
     if (value.fulfillment !== "delivery") return;
 
     if (!value.neighborhoodId || !getDeliveryZone(value.neighborhoodId)) {
@@ -161,7 +174,10 @@ function buildPricedLine(input: DeliveryOrderInput["items"][number]): PricedLine
     productName: catalogItem.name,
     unitPrice: catalogItem.price,
     quantity: input.quantity,
-    note: input.note,
+    note:
+      [catalogItem.alcoholic ? "Venda 18+: conferir documento na entrega" : undefined, input.note]
+        .filter(Boolean)
+        .join(". ") || undefined,
   };
 }
 
@@ -234,6 +250,7 @@ export async function POST(request: Request) {
         p_order: {
           id: orderId,
           delivery_fee: deliveryFee,
+          age_confirmed: parsed.data.ageConfirmed,
           whatsapp_opt_in: parsed.data.whatsappOptIn,
         },
         p_customer: {

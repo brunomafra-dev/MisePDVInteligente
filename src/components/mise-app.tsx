@@ -2661,9 +2661,13 @@ function OrderComposer({
   onClose: () => void;
   onSubmit: () => void;
 }) {
-  const activeProducts = data.products.filter(
-    (product) => product.active && product.category !== "Pizzas",
+  const pizzaMenuAvailable = pizzaSizes.some((size) =>
+    data.products.some((product) => product.active && product.name === size.baseProductName),
   );
+  const activeProducts = data.products.filter(
+    (product) => product.active && (!pizzaMenuAvailable || product.category !== "Pizzas"),
+  );
+  const productCategories = [...new Set(activeProducts.map((product) => product.category))];
   const selectedCatalogItems = Object.entries(composer.items).filter(
     ([, quantity]) => quantity > 0,
   );
@@ -2776,178 +2780,199 @@ function OrderComposer({
             </div>
           )}
 
-          <div className="rounded-lg border border-border bg-muted/20 p-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-              <div>
-                <p className="text-sm font-medium">Monte sua pizza</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Escolha brotinho ou grande e ate 2 sabores. O preco usa o sabor de maior valor.
-                </p>
-              </div>
-              <Badge variant="warning">
-                {pizzaSize.label} - {pizzaSize.diameter} - {pizzaSize.slices} fatias
-              </Badge>
-            </div>
-
-            <div className="mt-4 grid gap-4">
-              <div>
-                <p className="mb-2 text-xs font-medium uppercase text-muted-foreground">Tamanho</p>
-                <div className="grid gap-2 sm:grid-cols-3">
-                  {pizzaSizes.map((size) => (
-                    <Button
-                      key={size.id}
-                      variant={composer.pizzaBuilder.sizeId === size.id ? "secondary" : "outline"}
-                      onClick={() => onPatchPizzaBuilder({ sizeId: size.id as PizzaSizeId })}
-                    >
-                      {size.label}
-                      <span className="text-xs font-normal">{size.diameter}</span>
-                    </Button>
-                  ))}
+          {pizzaMenuAvailable ? (
+            <div className="rounded-lg border border-border bg-muted/20 p-4">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                  <p className="text-sm font-medium">Monte sua pizza</p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Escolha brotinho ou grande e ate 2 sabores. O preco usa o sabor de maior valor.
+                  </p>
                 </div>
+                <Badge variant="warning">
+                  {pizzaSize.label} - {pizzaSize.diameter} - {pizzaSize.slices} fatias
+                </Badge>
               </div>
 
-              <div>
-                <div className="mb-2 flex items-center justify-between gap-3">
-                  <p className="text-xs font-medium uppercase text-muted-foreground">sabores</p>
-                  <Badge variant="neutral">
-                    {composer.pizzaBuilder.flavorIds.length}/2 selecionados
-                  </Badge>
-                </div>
-                <div className="grid gap-2 lg:grid-cols-2">
-                  {pizzaFlavors.map((flavor) => {
-                    const selected = composer.pizzaBuilder.flavorIds.includes(flavor.id);
-                    const limitReached = composer.pizzaBuilder.flavorIds.length >= 2 && !selected;
-
-                    return (
-                      <button
-                        key={flavor.id}
-                        type="button"
-                        disabled={limitReached}
-                        className={cn(
-                          "rounded-md border border-border bg-background p-3 text-left text-sm transition hover:bg-accent disabled:opacity-50",
-                          selected && "border-primary bg-primary/10",
-                        )}
-                        onClick={() => onTogglePizzaFlavor(flavor.id)}
-                      >
-                        <span className="flex items-start justify-between gap-3">
-                          <span className="font-medium">{flavor.name}</span>
-                          <span className="text-xs text-muted-foreground">
-                            {formatCurrency(flavor.prices[composer.pizzaBuilder.sizeId])}
-                          </span>
-                        </span>
-                        <span className="mt-1 block leading-5 text-muted-foreground">
-                          {flavor.ingredients}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {pizzaToppings.length > 0 && (
+              <div className="mt-4 grid gap-4">
                 <div>
                   <p className="mb-2 text-xs font-medium uppercase text-muted-foreground">
-                    Bordas e extras
+                    Tamanho
                   </p>
-                  <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                    {pizzaToppings.map((topping) => {
-                      const selected = composer.pizzaBuilder.toppingIds.includes(topping.id);
+                  <div className="grid gap-2 sm:grid-cols-3">
+                    {pizzaSizes.map((size) => (
+                      <Button
+                        key={size.id}
+                        variant={composer.pizzaBuilder.sizeId === size.id ? "secondary" : "outline"}
+                        onClick={() => onPatchPizzaBuilder({ sizeId: size.id as PizzaSizeId })}
+                      >
+                        {size.label}
+                        <span className="text-xs font-normal">{size.diameter}</span>
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="mb-2 flex items-center justify-between gap-3">
+                    <p className="text-xs font-medium uppercase text-muted-foreground">sabores</p>
+                    <Badge variant="neutral">
+                      {composer.pizzaBuilder.flavorIds.length}/2 selecionados
+                    </Badge>
+                  </div>
+                  <div className="grid gap-2 lg:grid-cols-2">
+                    {pizzaFlavors.map((flavor) => {
+                      const selected = composer.pizzaBuilder.flavorIds.includes(flavor.id);
+                      const limitReached = composer.pizzaBuilder.flavorIds.length >= 2 && !selected;
 
                       return (
-                        <Button
-                          key={topping.id}
-                          variant={selected ? "secondary" : "outline"}
-                          className="justify-between"
-                          onClick={() => onTogglePizzaTopping(topping.id)}
+                        <button
+                          key={flavor.id}
+                          type="button"
+                          disabled={limitReached}
+                          className={cn(
+                            "rounded-md border border-border bg-background p-3 text-left text-sm transition hover:bg-accent disabled:opacity-50",
+                            selected && "border-primary bg-primary/10",
+                          )}
+                          onClick={() => onTogglePizzaFlavor(flavor.id)}
                         >
-                          <span>{topping.name}</span>
-                          <span className="text-xs font-normal">
-                            +{formatCurrency(topping.prices[composer.pizzaBuilder.sizeId])}
+                          <span className="flex items-start justify-between gap-3">
+                            <span className="font-medium">{flavor.name}</span>
+                            <span className="text-xs text-muted-foreground">
+                              {formatCurrency(flavor.prices[composer.pizzaBuilder.sizeId])}
+                            </span>
                           </span>
-                        </Button>
+                          <span className="mt-1 block leading-5 text-muted-foreground">
+                            {flavor.ingredients}
+                          </span>
+                        </button>
                       );
                     })}
                   </div>
                 </div>
-              )}
 
-              <div className="rounded-md border border-border bg-background p-3">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                {pizzaToppings.length > 0 && (
                   <div>
-                    <p className="text-sm font-medium">
-                      {pizzaPreview?.name ?? "Escolha pelo menos 1 sabor"}
+                    <p className="mb-2 text-xs font-medium uppercase text-muted-foreground">
+                      Bordas e extras
                     </p>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      sabores {formatCurrency(pizzaBasePrice)} - adicionais{" "}
-                      {formatCurrency(pizzaToppingsPrice)}
-                    </p>
+                    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                      {pizzaToppings.map((topping) => {
+                        const selected = composer.pizzaBuilder.toppingIds.includes(topping.id);
+
+                        return (
+                          <Button
+                            key={topping.id}
+                            variant={selected ? "secondary" : "outline"}
+                            className="justify-between"
+                            onClick={() => onTogglePizzaTopping(topping.id)}
+                          >
+                            <span>{topping.name}</span>
+                            <span className="text-xs font-normal">
+                              +{formatCurrency(topping.prices[composer.pizzaBuilder.sizeId])}
+                            </span>
+                          </Button>
+                        );
+                      })}
+                    </div>
                   </div>
-                  <div className="flex items-center gap-3">
-                    <p className="text-lg font-semibold">
-                      {formatCurrency(pizzaPreview?.unitPrice ?? 0)}
-                    </p>
-                    <Button disabled={!pizzaPreview} onClick={onAddPizza}>
-                      <Plus />
-                      Adicionar pizza
-                    </Button>
+                )}
+
+                <div className="rounded-md border border-border bg-background p-3">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <p className="text-sm font-medium">
+                        {pizzaPreview?.name ?? "Escolha pelo menos 1 sabor"}
+                      </p>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        sabores {formatCurrency(pizzaBasePrice)} - adicionais{" "}
+                        {formatCurrency(pizzaToppingsPrice)}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <p className="text-lg font-semibold">
+                        {formatCurrency(pizzaPreview?.unitPrice ?? 0)}
+                      </p>
+                      <Button disabled={!pizzaPreview} onClick={onAddPizza}>
+                        <Plus />
+                        Adicionar pizza
+                      </Button>
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
-          </div>
+          ) : null}
 
           <div>
             <div className="mb-3 flex items-center justify-between gap-3">
               <p className="text-sm font-medium">Cardapio</p>
               <Badge variant="neutral">{activeProducts.length} produtos</Badge>
             </div>
-            <div className="grid gap-3 lg:grid-cols-2">
-              {activeProducts.map((product) => {
-                const quantity = composer.items[product.id] ?? 0;
-
-                return (
-                  <div key={product.id} className="rounded-lg border border-border bg-muted/20 p-4">
-                    <div className="flex items-start justify-between gap-4">
-                      <div>
-                        <p className="font-medium">{product.name}</p>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                          {product.category} · {formatCurrency(product.price)}
-                        </p>
-                      </div>
-                      <Badge variant="neutral">{product.preparationArea}</Badge>
-                    </div>
-                    <div className="mt-4 flex items-center gap-2">
-                      <Button
-                        size="icon"
-                        variant="outline"
-                        aria-label={`Remover ${product.name}`}
-                        onClick={() => onChangeItem(product.id, -1)}
-                      >
-                        <Minus />
-                      </Button>
-                      <span className="flex h-9 min-w-10 items-center justify-center rounded-md border border-border bg-background px-3 text-sm font-semibold">
-                        {quantity}
-                      </span>
-                      <Button
-                        size="icon"
-                        variant="secondary"
-                        aria-label={`Adicionar ${product.name}`}
-                        onClick={() => onChangeItem(product.id, 1)}
-                      >
-                        <Plus />
-                      </Button>
-                    </div>
-                    {quantity > 0 && (
-                      <input
-                        className="mt-3 h-10 w-full rounded-md border border-border bg-background px-3 text-sm outline-none ring-ring transition focus:ring-2"
-                        placeholder="Observacao do item"
-                        value={composer.notes[product.id] ?? ""}
-                        onChange={(event) => onChangeNote(product.id, event.target.value)}
-                      />
-                    )}
+            <div className="space-y-5">
+              {productCategories.map((category) => (
+                <section key={category}>
+                  <div className="mb-2 flex items-center gap-2">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      {category}
+                    </p>
+                    <span className="h-px flex-1 bg-border" />
                   </div>
-                );
-              })}
+                  <div className="grid gap-3 lg:grid-cols-2">
+                    {activeProducts
+                      .filter((product) => product.category === category)
+                      .map((product) => {
+                        const quantity = composer.items[product.id] ?? 0;
+
+                        return (
+                          <div
+                            key={product.id}
+                            className="rounded-lg border border-border bg-muted/20 p-4"
+                          >
+                            <div className="flex items-start justify-between gap-4">
+                              <div>
+                                <p className="font-medium">{product.name}</p>
+                                <p className="mt-1 text-sm text-muted-foreground">
+                                  {formatCurrency(product.price)}
+                                </p>
+                              </div>
+                              <Badge variant="neutral">{product.preparationArea}</Badge>
+                            </div>
+                            <div className="mt-4 flex items-center gap-2">
+                              <Button
+                                size="icon"
+                                variant="outline"
+                                aria-label={`Remover ${product.name}`}
+                                onClick={() => onChangeItem(product.id, -1)}
+                              >
+                                <Minus />
+                              </Button>
+                              <span className="flex h-9 min-w-10 items-center justify-center rounded-md border border-border bg-background px-3 text-sm font-semibold">
+                                {quantity}
+                              </span>
+                              <Button
+                                size="icon"
+                                variant="secondary"
+                                aria-label={`Adicionar ${product.name}`}
+                                onClick={() => onChangeItem(product.id, 1)}
+                              >
+                                <Plus />
+                              </Button>
+                            </div>
+                            {quantity > 0 && (
+                              <input
+                                className="mt-3 h-10 w-full rounded-md border border-border bg-background px-3 text-sm outline-none ring-ring transition focus:ring-2"
+                                placeholder="Observacao do item"
+                                value={composer.notes[product.id] ?? ""}
+                                onChange={(event) => onChangeNote(product.id, event.target.value)}
+                              />
+                            )}
+                          </div>
+                        );
+                      })}
+                  </div>
+                </section>
+              ))}
             </div>
           </div>
         </div>
@@ -3208,7 +3233,7 @@ function ServiceView({
           <div>
             <p className="font-semibold">Lancamento de bancada</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Para cliente que compra no balcao e ja leva: salgado, bebida, fatia ou pizza pronta.
+              Para cliente que compra no balcao e ja leva: entrada, prato, sobremesa ou bebida.
             </p>
           </div>
           <Button onClick={onNewCounter}>
@@ -4042,7 +4067,7 @@ function CatalogView({
 }) {
   const [productForm, setProductForm] = useState<ProductForm>({
     name: "",
-    category: "Pizzas",
+    category: "Principais",
     price: "",
     preparationArea: "kitchen",
   });
@@ -4106,7 +4131,7 @@ function CatalogView({
               label="Nome"
               value={productForm.name}
               onChange={(name) => setProductForm((current) => ({ ...current, name }))}
-              placeholder="Pizza brotinho calabresa"
+              placeholder="Filé mignon au poivre"
             />
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
               <TextField

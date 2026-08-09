@@ -1,10 +1,5 @@
 export type DeliveryCategoryId =
-  | "dishes"
-  | "sandwiches"
-  | "pizzas"
-  | "portions"
-  | "drinks"
-  | "sweets";
+  "starters" | "mains" | "desserts" | "wines" | "bar" | "non_alcoholic";
 
 export type DeliveryItemKind = "standard" | "pizza";
 
@@ -16,6 +11,7 @@ export type DeliveryCatalogItem = {
   description?: string;
   price: number;
   badge?: string;
+  alcoholic?: boolean;
   kitchenArea: "kitchen" | "bar" | "pastry";
 };
 
@@ -47,26 +43,28 @@ export type DeliveryZone = {
 export const deliveryStore = {
   slug: "bistro-alameda",
   name: "Bistrô Alameda",
-  brandLine: "Cozinha contemporânea para todos os momentos",
+  brandLine: "Cozinha franco-brasileira, vinhos e encontros",
   logoUrl: "/logos/bistro-alameda.svg",
   phoneDisplay: "Pedidos pelo site",
   whatsapp: "",
   instagram: "@bistroalameda.demo",
   address: "Unidade demonstrativa · Centro",
-  minOrder: 15,
-  defaultEtaMin: 35,
-  defaultEtaMax: 55,
+  minOrder: 35,
+  defaultEtaMin: 40,
+  defaultEtaMax: 60,
 };
 
 export const deliveryZones: DeliveryZone[] = [
-  { id: "centro", label: "Centro", fee: 5, etaMin: 25, etaMax: 40 },
-  { id: "bela-vista", label: "Bela Vista", fee: 6, etaMin: 30, etaMax: 45 },
-  { id: "vila-nova", label: "Vila Nova", fee: 7, etaMin: 35, etaMax: 50 },
-  { id: "jardins", label: "Jardins", fee: 8, etaMin: 40, etaMax: 55 },
-  { id: "estacao", label: "Estação", fee: 8, etaMin: 40, etaMax: 60 },
-  { id: "universitario", label: "Universitário", fee: 9, etaMin: 45, etaMax: 65 },
+  { id: "centro", label: "Centro", fee: 5, etaMin: 30, etaMax: 45 },
+  { id: "bela-vista", label: "Bela Vista", fee: 6, etaMin: 35, etaMax: 50 },
+  { id: "vila-nova", label: "Vila Nova", fee: 7, etaMin: 40, etaMax: 55 },
+  { id: "jardins", label: "Jardins", fee: 8, etaMin: 45, etaMax: 60 },
+  { id: "estacao", label: "Estação", fee: 8, etaMin: 45, etaMax: 65 },
+  { id: "universitario", label: "Universitário", fee: 9, etaMin: 50, etaMax: 70 },
 ];
 
+// O configurador continua disponível como capacidade opcional do SaaS para pizzarias.
+// O Bistrô Alameda não publica itens deste tipo no catálogo demonstrativo.
 export const pizzaDeliverySizes: Record<
   PizzaDeliverySizeId,
   { id: PizzaDeliverySizeId; label: string; slices: string; fromPrice: number }
@@ -137,6 +135,7 @@ function item(
   price: number,
   description?: string,
   kitchenArea: DeliveryCatalogItem["kitchenArea"] = "kitchen",
+  alcoholic = false,
 ): DeliveryCatalogItem {
   return {
     id,
@@ -145,131 +144,198 @@ function item(
     name,
     description,
     price,
+    alcoholic,
     kitchenArea,
   };
 }
 
 export const deliveryCatalogSections: DeliveryCatalogSection[] = [
   {
-    id: "dishes",
-    label: "Pratos",
-    subtitle: "Refeições completas da casa",
+    id: "starters",
+    label: "Entradas",
+    subtitle: "Para começar ou compartilhar à mesa",
     items: [
       item(
-        "frango-grelhado",
-        "dishes",
-        "Frango grelhado",
-        34.9,
-        "Arroz, feijão, legumes salteados e salada fresca.",
+        "croquetes-costela",
+        "starters",
+        "Croquetes de costela",
+        38,
+        "Seis croquetes de costela cozida lentamente, aioli de Dijon e ervas.",
       ),
       item(
-        "parmegiana",
-        "dishes",
-        "Parmegiana da casa",
-        42.9,
-        "Filé empanado, molho de tomate, queijo, arroz e fritas.",
+        "salada-chevre",
+        "starters",
+        "Salada de chèvre, pera e nozes",
+        42,
+        "Folhas, queijo de cabra gratinado, pera, nozes e vinagrete da casa.",
+      ),
+    ],
+  },
+  {
+    id: "mains",
+    label: "Principais",
+    subtitle: "Clássicos de bistrô com ingredientes brasileiros",
+    items: [
+      item(
+        "boeuf-bourguignon",
+        "mains",
+        "Boeuf bourguignon",
+        69,
+        "Carne braseada no vinho tinto, cogumelos, cebolas e purê de batatas.",
+      ),
+      item(
+        "file-au-poivre",
+        "mains",
+        "Filé mignon au poivre",
+        78,
+        "Filé mignon, molho de pimenta-verde e gratin de batatas.",
+      ),
+      item(
+        "peixe-beurre-blanc",
+        "mains",
+        "Peixe do dia ao beurre blanc",
+        74,
+        "Peixe grelhado, molho amanteigado e risoto de limão-siciliano.",
+      ),
+      item(
+        "nhoque-abobora",
+        "mains",
+        "Nhoque de abóbora e sálvia",
+        59,
+        "Nhoque artesanal, manteiga de sálvia, parmesão e castanhas.",
       ),
       item(
         "risoto-cogumelos",
-        "dishes",
+        "mains",
         "Risoto de cogumelos",
-        39.9,
-        "Arroz arbóreo, cogumelos, parmesão e ervas frescas.",
-      ),
-      item(
-        "bowl-brasileiro",
-        "dishes",
-        "Bowl brasileiro",
-        31.9,
-        "Arroz, feijão, abóbora assada, couve e ovo mollet.",
+        62,
+        "Arroz arbóreo, cogumelos frescos, parmesão e ervas.",
       ),
     ],
   },
   {
-    id: "sandwiches",
-    label: "Lanches",
-    subtitle: "Clássicos com ingredientes frescos",
-    items: [
-      item(
-        "burger-alameda",
-        "sandwiches",
-        "Burger Alameda",
-        29.9,
-        "Carne artesanal, queijo, cebola caramelizada e molho da casa.",
-      ),
-      item(
-        "frango-crocante",
-        "sandwiches",
-        "Frango crocante",
-        27.9,
-        "Frango empanado, coleslaw, queijo e maionese de ervas.",
-      ),
-      item(
-        "vegetariano",
-        "sandwiches",
-        "Vegetariano grelhado",
-        26.9,
-        "Hambúrguer de grão-de-bico, queijo, tomate e rúcula.",
-      ),
-    ],
-  },
-  {
-    id: "pizzas",
-    label: "Pizzas",
-    subtitle: "Escolha até 2 sabores",
-    items: [
-      {
-        id: "pizza-brotinho",
-        categoryId: "pizzas",
-        kind: "pizza",
-        name: "Pizza brotinho",
-        description: "Individual, com massa de fermentação lenta.",
-        price: 32,
-        badge: "a partir de",
-        kitchenArea: "kitchen",
-      },
-      {
-        id: "pizza-grande",
-        categoryId: "pizzas",
-        kind: "pizza",
-        name: "Pizza grande",
-        description: "8 fatias, com massa de fermentação lenta.",
-        price: 58,
-        badge: "a partir de",
-        kitchenArea: "kitchen",
-      },
-    ],
-  },
-  {
-    id: "portions",
-    label: "Para compartilhar",
-    subtitle: "Entradas e acompanhamentos",
-    items: [
-      item("fritas-ervas", "portions", "Fritas com ervas", 22.9, "Porção crocante com molho da casa."),
-      item("mandioca", "portions", "Mandioca cremosa", 23.9, "Mandioca frita com manteiga de garrafa."),
-      item("iscas-frango", "portions", "Iscas de frango", 31.9, "Frango crocante e maionese de páprica."),
-    ],
-  },
-  {
-    id: "drinks",
-    label: "Bebidas",
-    subtitle: "Geladas e preparadas na hora",
-    items: [
-      item("agua-sem-gas", "drinks", "Água sem gás", 5, undefined, "bar"),
-      item("agua-com-gas", "drinks", "Água com gás", 6, undefined, "bar"),
-      item("refrigerante-lata", "drinks", "Refrigerante lata", 7, undefined, "bar"),
-      item("limonada", "drinks", "Limonada da casa", 12, "Limão, hortelã e gelo.", "bar"),
-      item("cafe-coado", "drinks", "Café coado", 7, "Grãos selecionados.", "bar"),
-    ],
-  },
-  {
-    id: "sweets",
+    id: "desserts",
     label: "Sobremesas",
-    subtitle: "Para fechar bem",
+    subtitle: "Clássicos preparados pela confeitaria",
     items: [
-      item("pudim", "sweets", "Pudim da casa", 14.9, "Fatia com calda de caramelo.", "pastry"),
-      item("brownie", "sweets", "Brownie com sorvete", 19.9, "Chocolate, sorvete de creme e calda.", "pastry"),
-      item("cheesecake", "sweets", "Cheesecake de frutas vermelhas", 18.9, undefined, "pastry"),
+      item(
+        "creme-brulee",
+        "desserts",
+        "Crème brûlée de baunilha",
+        29,
+        "Creme de baunilha com crosta fina de açúcar queimado.",
+        "pastry",
+      ),
+      item(
+        "tarte-tatin",
+        "desserts",
+        "Tarte tatin de maçã",
+        32,
+        "Torta morna de maçãs caramelizadas com creme fresco.",
+        "pastry",
+      ),
+    ],
+  },
+  {
+    id: "wines",
+    label: "Vinhos",
+    subtitle: "Carta curta para acompanhar o menu",
+    items: [
+      item(
+        "taca-malbec",
+        "wines",
+        "Malbec da casa · taça 150 ml",
+        29,
+        "Tinto argentino, frutado, corpo médio e taninos macios.",
+        "bar",
+        true,
+      ),
+      item(
+        "garrafa-malbec",
+        "wines",
+        "Malbec da casa · garrafa 750 ml",
+        119,
+        "Tinto argentino selecionado para carnes e molhos intensos.",
+        "bar",
+        true,
+      ),
+      item(
+        "taca-sauvignon",
+        "wines",
+        "Sauvignon Blanc · taça 150 ml",
+        28,
+        "Branco fresco, cítrico e aromático.",
+        "bar",
+        true,
+      ),
+      item(
+        "garrafa-sauvignon",
+        "wines",
+        "Sauvignon Blanc · garrafa 750 ml",
+        112,
+        "Branco sul-americano indicado para peixes e entradas.",
+        "bar",
+        true,
+      ),
+    ],
+  },
+  {
+    id: "bar",
+    label: "Bar",
+    subtitle: "Drinks autorais e cerveja",
+    items: [
+      item(
+        "spritz-alameda",
+        "bar",
+        "Spritz Alameda",
+        34,
+        "Espumante, bitter de laranja, água com gás e cítricos.",
+        "bar",
+        true,
+      ),
+      item(
+        "gin-tonica",
+        "bar",
+        "Gin tônica botânica",
+        36,
+        "Gin, água tônica, zimbro, alecrim e limão-siciliano.",
+        "bar",
+        true,
+      ),
+      item(
+        "cerveja-long-neck",
+        "bar",
+        "Cerveja long neck",
+        18,
+        "Lager puro malte, 330 ml.",
+        "bar",
+        true,
+      ),
+    ],
+  },
+  {
+    id: "non_alcoholic",
+    label: "Sem álcool",
+    subtitle: "Águas, café e refrescos",
+    items: [
+      item("agua-sem-gas", "non_alcoholic", "Água sem gás", 7, "Garrafa 500 ml.", "bar"),
+      item("agua-com-gas", "non_alcoholic", "Água com gás", 8, "Garrafa 500 ml.", "bar"),
+      item(
+        "soda-frutas-vermelhas",
+        "non_alcoholic",
+        "Soda de frutas vermelhas",
+        16,
+        "Coulis da casa, limão e água com gás.",
+        "bar",
+      ),
+      item(
+        "cafe-espresso",
+        "non_alcoholic",
+        "Café espresso",
+        8,
+        "Grãos brasileiros de torra média.",
+        "bar",
+      ),
     ],
   },
 ];

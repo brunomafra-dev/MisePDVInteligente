@@ -18,6 +18,8 @@ import {
   ShoppingBag,
   Trash2,
   UserRound,
+  UtensilsCrossed,
+  Wine,
   X,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -58,6 +60,7 @@ type CartLine = {
   unitPrice: number;
   quantity: number;
   note?: string;
+  alcoholic?: boolean;
   pizza?: {
     sizeId: PizzaDeliverySizeId;
     flavorIds: string[];
@@ -76,6 +79,7 @@ type CheckoutState = {
   reference: string;
   paymentMethod: "pix" | "cash" | "credit" | "debit";
   changeFor: string;
+  ageConfirmed: boolean;
   whatsappOptIn: boolean;
   notes: string;
 };
@@ -120,6 +124,7 @@ const initialCheckout: CheckoutState = {
   reference: "",
   paymentMethod: "pix",
   changeFor: "",
+  ageConfirmed: false,
   whatsappOptIn: true,
   notes: "",
 };
@@ -158,7 +163,7 @@ function inputClassName(className?: string) {
 
 export function DeliverySite() {
   const router = useRouter();
-  const [activeCategory, setActiveCategory] = useState<DeliveryCategoryId>("dishes");
+  const [activeCategory, setActiveCategory] = useState<DeliveryCategoryId>("starters");
   const [query, setQuery] = useState("");
   const [cart, setCart] = useState<CartLine[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
@@ -260,6 +265,7 @@ export function DeliverySite() {
           name: item.name,
           unitPrice: item.price,
           quantity: 1,
+          alcoholic: item.alcoholic,
         },
       ];
     });
@@ -452,6 +458,9 @@ export function DeliverySite() {
     }
     if (checkout.name.trim().length < 2) return "Informe seu nome.";
     if (checkout.phone.replace(/\D/g, "").length < 10) return "Informe um WhatsApp valido.";
+    if (cart.some((line) => line.alcoholic) && !checkout.ageConfirmed) {
+      return "Confirme que o comprador e o recebedor possuem 18 anos ou mais.";
+    }
     if (checkout.fulfillment === "delivery") {
       if (!checkout.neighborhoodId) return "Selecione o bairro.";
       if (checkout.street.trim().length < 2) return "Informe a rua.";
@@ -500,6 +509,7 @@ export function DeliverySite() {
           },
           paymentMethod: checkout.paymentMethod,
           changeFor: checkout.changeFor ? Number(checkout.changeFor) : undefined,
+          ageConfirmed: checkout.ageConfirmed,
           whatsappOptIn: checkout.whatsappOptIn,
           notes: checkout.notes,
         }),
@@ -679,7 +689,7 @@ export function DeliverySite() {
               <input
                 aria-label="Buscar no cardapio"
                 className="h-11 w-full rounded-md border border-[#d8c49b] bg-white pl-10 pr-3 text-sm outline-none focus:border-[#174f3b] focus:ring-2 focus:ring-[#174f3b]/15"
-                placeholder="Buscar prato, lanche, pizza ou bebida..."
+                placeholder="Buscar prato, vinho, drink ou sobremesa..."
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
               />
@@ -710,8 +720,8 @@ export function DeliverySite() {
         {menuAvailable === false ? (
           <div className="mx-4 mt-4 flex flex-col gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700 sm:flex-row sm:items-center sm:justify-between">
             <span>
-              O cardapio esta temporariamente indisponivel. Nenhum pedido sera enviado ate a
-              conexao com a unidade ser restabelecida.
+              O cardapio esta temporariamente indisponivel. Nenhum pedido sera enviado ate a conexao
+              com a unidade ser restabelecida.
             </span>
             <Button
               className="shrink-0"
@@ -747,6 +757,33 @@ export function DeliverySite() {
               >
                 <Bike className="size-5" />
               </button>
+            </div>
+          </div>
+        </section>
+
+        <section className="px-4 pb-5">
+          <div className="overflow-hidden rounded-xl bg-[linear-gradient(135deg,#173f32_0%,#174f3b_58%,#6b2f35_145%)] p-5 text-white shadow-[0_24px_60px_-42px_rgba(23,79,59,0.9)]">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#e9d7ad]">
+                  Menu da estação
+                </p>
+                <h2 className="mt-2 text-2xl font-semibold">O espírito do bistrô à mesa</h2>
+                <p className="mt-2 max-w-md text-sm leading-6 text-white/80">
+                  Clássicos franceses, ingredientes brasileiros e uma carta curta pensada para
+                  harmonizar.
+                </p>
+              </div>
+              <div className="flex size-12 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10">
+                <UtensilsCrossed className="size-5" />
+              </div>
+            </div>
+            <div className="mt-4 flex flex-wrap gap-2 text-xs font-medium">
+              <span className="rounded-full bg-white/10 px-3 py-1.5">Cozinha autoral</span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5">
+                <Wine className="size-3.5" /> Carta de vinhos
+              </span>
+              <span className="rounded-full bg-white/10 px-3 py-1.5">Confeitaria da casa</span>
             </div>
           </div>
         </section>
@@ -787,6 +824,11 @@ export function DeliverySite() {
                       {item.description ? (
                         <span className="mt-2 block text-sm leading-5 text-[#6b6255]">
                           {item.description}
+                        </span>
+                      ) : null}
+                      {item.alcoholic ? (
+                        <span className="mt-2 inline-flex rounded-full border border-[#d8c49b] bg-[#f5f0e4] px-2 py-0.5 text-[11px] font-semibold text-[#6b3b1f]">
+                          Venda exclusiva para maiores de 18 anos
                         </span>
                       ) : null}
                     </span>
@@ -1221,6 +1263,7 @@ function CartSheet({
         address.street.trim().toLowerCase() === checkout.street.trim().toLowerCase() &&
         address.number.trim().toLowerCase() === checkout.number.trim().toLowerCase(),
     )?.id ?? "";
+  const containsAlcohol = cart.some((line) => line.alcoholic);
 
   return (
     <div className="fixed inset-0 z-40 flex items-end bg-black/45">
@@ -1246,6 +1289,11 @@ function CartSheet({
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="font-semibold leading-tight">{line.name}</p>
+                    {line.alcoholic ? (
+                      <p className="mt-1 text-xs font-semibold text-[#7a5520]">
+                        Bebida alcoólica · 18+
+                      </p>
+                    ) : null}
                     {line.note ? <p className="mt-1 text-sm text-[#6b6255]">{line.note}</p> : null}
                     <p className="mt-2 text-sm font-semibold text-[#174f3b]">
                       {formatCurrency(line.unitPrice)}
@@ -1463,6 +1511,20 @@ function CartSheet({
               value={checkout.notes}
               onChange={(event) => onPatchCheckout({ notes: event.target.value })}
             />
+            {containsAlcohol ? (
+              <label className="flex items-start gap-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+                <input
+                  checked={checkout.ageConfirmed}
+                  className="mt-1"
+                  onChange={(event) => onPatchCheckout({ ageConfirmed: event.target.checked })}
+                  type="checkbox"
+                />
+                <span>
+                  Confirmo que tenho 18 anos ou mais e que o pedido será recebido por uma pessoa
+                  maior de idade. Poderá ser solicitado documento na entrega.
+                </span>
+              </label>
+            ) : null}
             <label className="flex items-start gap-3 rounded-md border border-[#ded4c1] bg-white p-3 text-sm">
               <input
                 checked={checkout.whatsappOptIn}

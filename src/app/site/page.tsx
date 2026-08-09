@@ -396,19 +396,19 @@ export default function Home() {
               Um restaurante completo para demonstrar o fluxo certo
             </h2>
             <p className="mt-4 text-base leading-7 text-muted-foreground">
-              O Bistrô Alameda representa uma operacao variada, com pratos, lanches, pizzas,
-              porcoes e bebidas. Assim o Mise demonstra fluxos reais sem ficar preso a um unico
-              tipo de restaurante.
+              O Bistrô Alameda representa uma operação franco-brasileira contemporânea, com
+              entradas, principais, confeitaria, vinhos e bar. Assim o Mise demonstra salão,
+              produção e estoque em uma operação gastronômica completa.
             </p>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             {[
               "Balcao, mesas, retirada e delivery no mesmo fluxo",
-              "Produtos simples e configuraveis no mesmo cardapio",
-              "Producao separada entre cozinha, bar e montagem",
-              "Bebidas e complementos com unidade e preco claros",
-              "Estoque, ficha tecnica, validade e custo integrados",
-              "Pedidos chegam a cozinha e ao caixa com valor correto",
+              "Entradas, principais, sobremesas e bebidas no mesmo cardápio",
+              "Produção separada entre cozinha, bar e confeitaria",
+              "Vinhos, drinks e produtos sem álcool com CMV rastreável",
+              "Estoque, ficha técnica, validade e custo integrados",
+              "Pedidos chegam à praça correta e ao caixa com valor correto",
             ].map((line) => (
               <div
                 key={line}

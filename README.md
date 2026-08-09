@@ -159,6 +159,11 @@ se elas estiverem ausentes, os endpoints falham fechado com `503` em vez de volt
 antigo de multiplas gravacoes. Nao execute `supabase/seed.sql` em producao: ele recria o
 conjunto de dados da demonstracao.
 
+A migration `202608090007_bistro_demo_catalog.sql` e uma migracao de dados opcional e
+deliberadamente limitada ao UUID fixo da unidade demonstrativa do Bistro Alameda. Ela troca
+o mock antigo pelo cardapio de bistro e reinicializa lotes, movimentos e fichas tecnicas dessa
+unidade. Nao a execute em uma unidade real ou em outro tenant.
+
 Scripts úteis:
 
 ```bash

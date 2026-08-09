@@ -117,6 +117,7 @@ A tela carrega um conjunto grande de dados e repete polling integral. O polling 
 - Aplicar `supabase/migrations/202608090004_atomic_operations.sql` para ativar comandos atomicos, vinculo pagamento-turno e auditoria.
 - Aplicar `supabase/migrations/202608090005_atomic_delivery_and_stock.sql` para ativar checkout publico e ajuste de estoque atomicos.
 - Aplicar `supabase/migrations/202608090006_kds_production_areas.sql` para separar pagamento e producao e ativar filas por praca.
+- Na unidade demonstrativa fixa, aplicar opcionalmente `supabase/migrations/202608090007_bistro_demo_catalog.sql` para substituir o mock antigo pelo cardapio de bistro e reinicializar somente o estoque demo.
 - Configurar `MISE_DELIVERY_UNIT_ID` explicitamente por ambiente; em producao o delivery falha fechado quando ela nao existe.
 - Para Mercado Pago real, configurar tambem `MERCADO_PAGO_WEBHOOK_SECRET`; sem a chave o webhook falha fechado.
 - Manter NFC-e real desabilitada ate o cadastro tributario por produto e a conta fiscal por tenant estarem versionados e homologados.
