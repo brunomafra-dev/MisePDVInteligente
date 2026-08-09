@@ -385,6 +385,7 @@ export const demoData: MiseData = {
       code: "100",
       channel: "counter",
       status: "paid",
+      paymentStatus: "paid",
       openedAt: demoIsoMinutesAgo(45),
       items: [
         {
@@ -411,6 +412,7 @@ export const demoData: MiseData = {
       whatsappStatus: "not_sent",
     },
   ],
+  productionTickets: [],
   deliveryDetails: [],
   deliveryAvailability: [],
   cashSession: {

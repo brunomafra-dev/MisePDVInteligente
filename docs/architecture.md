@@ -26,6 +26,10 @@ Mise is a web-first restaurant operating system for independent food-service ope
 
 The operational UI requires Supabase authentication and loads data through server routes. Public/demo surfaces may fall back to `src/lib/demo-data.ts` when their data source is unavailable. For a new development database, run `supabase/schema.sql` first and `supabase/seed.sql` second to load the fictional Bistrô Alameda dataset. Existing databases receive only the ordered files under `supabase/migrations`; the seed must never run in production.
 
+Critical writes are database commands rather than browser-authored multi-step persistence. Order creation and item append lock and consume FEFO lots in the same transaction; settlement links the payment to the open cash session and closes the order/table atomically; cash close serializes against new receipts; public delivery creates customer, order, items and delivery details together. These RPCs are executable only by `service_role`, while the Route Handlers remain responsible for authentication, permissions, plan entitlements and canonical pricing.
+
+Payment and production no longer share a single lifecycle. `orders.payment_status` records settlement, while `order_production_tickets` gives each order one independently locked ticket per preparation area. Paying before preparation keeps the order visible in KDS; the legacy order status reaches `ready` only after every area is ready, and completion is guarded against unfinished tickets.
+
 Organizations store `logo_url`, `plan_code` and `plan_price`. The code-defined feature catalog decides which modules are visible and usable for each plan; price alone is not treated as a permission model. Restaurant Admin screens can edit operational identity, users and unit data, but cannot self-change plan, price or fiscal enablement.
 
 Role permissions are centralized in `src/lib/access-control.ts` and enforced in both navigation and server mutations. Server enforcement is authoritative. Cashier, kitchen and stock payloads are reduced before leaving the API.

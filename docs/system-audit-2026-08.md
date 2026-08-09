@@ -45,14 +45,21 @@ Ele ainda nao deve ser tratado como fonte financeira definitiva para muitos clie
 - Dependencias atualizadas para Next.js 16.3 e auditoria npm sem vulnerabilidades conhecidas.
 - CI agora executa testes, alem de lint, TypeScript e build.
 - Headers basicos contra clickjacking, MIME sniffing e uso indevido de recursos do navegador foram adicionados.
+- Criacao de pedido, inclusao de itens, baixa FEFO, pagamento, liberacao de mesa, abertura e fechamento de caixa agora usam funcoes Postgres transacionais com bloqueio de concorrencia.
+- Cada pagamento manual fica vinculado ao turno de caixa que o recebeu; o fechamento serializa contra novos recebimentos e soma apenas os pagamentos daquele turno.
+- O checkout publico agora cria ou atualiza cliente, pedido, itens e endereco em uma unica transacao, sem limpeza compensatoria depois de falhas parciais.
+- Ajustes manuais de estoque agora criam lote, consomem FEFO e registram movimento na mesma transacao.
+- Eventos criticos de pedido, pagamento, caixa, delivery e estoque passam a gerar uma trilha `audit_events`, acessivel apenas pelo backend privilegiado nesta etapa.
+- Pagamento ganhou estado proprio; quitar antecipadamente nao remove mais o pedido da fila de producao.
+- O KDS ganhou tickets independentes por cozinha, bar e confeitaria, filtros e contadores por praca. O pedido so chega a pronto quando todas as pracas terminam.
 
 ## Riscos que ainda impedem escala segura
 
 ### 1. Transacoes e concorrencia
 
-Pedido, itens, estoque, lotes, mesa e pagamento ainda envolvem mais de uma operacao PostgREST. A validacao melhorou, mas uma queda entre chamadas pode deixar estado parcial. A baixa FEFO tambem precisa de bloqueio concorrente (`FOR UPDATE`).
+Os principais comandos internos e o checkout publico foram movidos para RPCs atomicas com bloqueios de linha. Permanecem fora desse modelo completo os efeitos externos e webhooks de pagamento/fiscal/mensagem, que exigem inbox/outbox e reconciliacao proprios.
 
-**Proximo incremento:** criar funcoes Postgres transacionais para `create_order`, `append_order_items`, `settle_order`, `adjust_stock`, `create_delivery_order` e `close_cash`.
+**Proximo incremento:** criar `payment_intents`, inbox/outbox de providers e testes de concorrencia executados contra Postgres real no CI.
 
 ### 2. Isolamento no banco
 
@@ -62,13 +69,13 @@ As APIs conferem unidade, mas usam `service_role`. Faltam policies RLS versionad
 
 ### 3. Caixa e estados do pedido
 
-A abertura e o fechamento basicos existem, mas ainda faltam valor contado, diferenca, sangria, suprimento, estorno e vinculo de cada pagamento a uma sessao. Producao, entrega e pagamento usam um unico status de pedido; um Pix antecipado pode encerrar visualmente a fila antes da producao.
+Abertura, fechamento e vinculo pagamento-turno existem, e pagamento ja nao encerra a producao. Ainda faltam valor contado, diferenca, sangria, suprimento e estorno. Entrega/retirada ainda compartilha parte do status legado do pedido.
 
-**Proximo incremento:** separar `production_status`, `fulfillment_status` e `payment_status`, guardar timestamps e historico de transicoes e ligar pagamentos ao turno.
+**Proximo incremento:** criar `fulfillment_status`, contagem de gaveta, sangria/suprimento, estorno e historico completo de transicoes.
 
 ### 4. Catalogo e producao
 
-O delivery publico ainda usa catalogo estatico e converte itens em um produto tecnico. Isso impede ficha tecnica, estoque, CMV e praca corretos. O campo `preparation_area` existe, mas o KDS ainda nao cria filas separadas para cozinha, bar e confeitaria.
+O delivery publico ainda usa catalogo estatico e converte itens em um produto tecnico, direcionado para cozinha. O PDV interno ja separa tickets por `preparation_area`, mas o produto tecnico impede ficha tecnica, estoque, CMV e praca corretos para cada item vendido no storefront.
 
 **Proximo incremento:** catalogo unico com produtos, variantes, complementos, disponibilidade, ficha tecnica e praca compartilhados entre PDV e storefront.
 
@@ -89,7 +96,7 @@ A tela carrega um conjunto grande de dados e repete polling integral. O polling 
 1. **Semana 1 — banco:** migrations, constraints tenant-aware, idempotency keys, eventos de auditoria e modelo de caixa.
 2. **Semana 2 — comandos atomicos:** pedido, pagamento, estoque, mesa, delivery e fechamento em RPCs transacionais.
 3. **Semana 3 — interface operacional:** contagem de caixa, metodo de pagamento, cancelamento/estorno, estados separados e feedback real de persistencia.
-4. **Semana 4 — catalogo e integracoes:** unificar delivery/PDV, separar pracas do KDS, criar intents/outboxes e testar cargo, tenant, concorrencia, retry e falhas injetadas.
+4. **Semana 4 — catalogo e integracoes:** unificar delivery/PDV, ligar o storefront as pracas reais, criar intents/outboxes e testar cargo, tenant, concorrencia, retry e falhas injetadas.
 
 ## Evolucao de produto depois do nucleo confiavel
 
@@ -107,6 +114,9 @@ A tela carrega um conjunto grande de dados e repete polling integral. O polling 
 - Em uma base existente, aplicar `supabase/migrations/202608070001_cash_sessions_one_open_per_unit.sql` antes de liberar abertura de caixa em mais de um terminal.
 - Aplicar tambem `supabase/migrations/202608070002_order_invariants.sql` para impor codigo unico e uma unica comanda ativa por mesa.
 - Aplicar `supabase/migrations/202608070003_order_code_counter.sql` para ativar a alocacao atomica e sequencial de codigo no delivery.
+- Aplicar `supabase/migrations/202608090004_atomic_operations.sql` para ativar comandos atomicos, vinculo pagamento-turno e auditoria.
+- Aplicar `supabase/migrations/202608090005_atomic_delivery_and_stock.sql` para ativar checkout publico e ajuste de estoque atomicos.
+- Aplicar `supabase/migrations/202608090006_kds_production_areas.sql` para separar pagamento e producao e ativar filas por praca.
 - Configurar `MISE_DELIVERY_UNIT_ID` explicitamente por ambiente; em producao o delivery falha fechado quando ela nao existe.
 - Para Mercado Pago real, configurar tambem `MERCADO_PAGO_WEBHOOK_SECRET`; sem a chave o webhook falha fechado.
 - Manter NFC-e real desabilitada ate o cadastro tributario por produto e a conta fiscal por tenant estarem versionados e homologados.

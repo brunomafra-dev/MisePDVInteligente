@@ -99,7 +99,7 @@ export async function POST(request: Request) {
     const client = getSupabaseAdmin();
     const orderResult = await client
       .from("orders")
-      .select("id, unit_id, table_id, status")
+      .select("id, unit_id, table_id, status, payment_status")
       .eq("id", orderId)
       .maybeSingle();
 
@@ -170,14 +170,19 @@ export async function POST(request: Request) {
     const orderWrite = await client
       .from("orders")
       .update({
-        status: "paid",
-        closed_at: providerPayment.approvedAt ?? new Date().toISOString(),
+        payment_status: "paid",
+        status: ["ready", "delivered"].includes(orderResult.data.status)
+          ? "paid"
+          : orderResult.data.status,
+        closed_at: ["ready", "delivered"].includes(orderResult.data.status)
+          ? (providerPayment.approvedAt ?? new Date().toISOString())
+          : null,
       })
       .eq("id", orderId);
 
     if (orderWrite.error) throw new Error("Pedido pago nao foi finalizado");
 
-    if (orderResult.data.table_id) {
+    if (orderResult.data.table_id && ["ready", "delivered"].includes(orderResult.data.status)) {
       const tableWrite = await client
         .from("dining_tables")
         .update({ status: "free" })

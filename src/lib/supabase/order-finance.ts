@@ -6,6 +6,7 @@ type OrderRow = {
   unit_id: string;
   channel: string;
   status: string;
+  payment_status: string;
   table_id: string | null;
   delivery_fee: number | string;
   discount: number | string;
@@ -61,7 +62,7 @@ export async function getOrderFinancialSnapshot(
     client
       .from("orders")
       .select(
-        "id, unit_id, channel, status, table_id, delivery_fee, discount, fiscal_status",
+        "id, unit_id, channel, status, payment_status, table_id, delivery_fee, discount, fiscal_status",
       )
       .eq("id", orderId)
       .eq("unit_id", unitId)
@@ -120,12 +121,8 @@ export async function getOrderFinancialSnapshot(
     externalId: payment.external_id ?? undefined,
     receivedAt: payment.received_at,
   }));
-  const subtotal = money(
-    items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0),
-  );
-  const total = money(
-    Math.max(0, subtotal + Number(order.delivery_fee) - Number(order.discount)),
-  );
+  const subtotal = money(items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0));
+  const total = money(Math.max(0, subtotal + Number(order.delivery_fee) - Number(order.discount)));
   const paid = money(payments.reduce((sum, payment) => sum + payment.amount, 0));
 
   return {
@@ -133,6 +130,7 @@ export async function getOrderFinancialSnapshot(
     unitId: order.unit_id,
     channel: order.channel,
     status: order.status,
+    paymentStatus: order.payment_status,
     tableId: order.table_id ?? undefined,
     fiscalStatus: order.fiscal_status,
     deliveryFee: money(Number(order.delivery_fee)),

@@ -150,8 +150,14 @@ segredo do webhook em conjunto.
 
 Em uma base Supabase ja existente, aplique as migrations de `supabase/migrations` em
 ordem. A migration `202608070001_cash_sessions_one_open_per_unit.sql` impede dois caixas
-abertos ao mesmo tempo na mesma unidade. Nao execute `supabase/seed.sql` em producao:
-ele recria o conjunto de dados da demonstracao.
+abertos ao mesmo tempo na mesma unidade. As migrations `202608090004_atomic_operations.sql`
+e `202608090005_atomic_delivery_and_stock.sql` ativam os comandos transacionais de pedido,
+pagamento, caixa, estoque e checkout publico, alem da trilha de auditoria. A migration
+`202608090006_kds_production_areas.sql` separa cozinha, bar e confeitaria e impede que um
+pagamento antecipado retire o pedido da producao. A aplicacao passa a exigir essas funcoes:
+se elas estiverem ausentes, os endpoints falham fechado com `503` em vez de voltar ao fluxo
+antigo de multiplas gravacoes. Nao execute `supabase/seed.sql` em producao: ele recria o
+conjunto de dados da demonstracao.
 
 Scripts úteis:
 

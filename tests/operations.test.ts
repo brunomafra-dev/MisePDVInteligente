@@ -3,10 +3,12 @@ import test from "node:test";
 import { demoData } from "../src/lib/demo-data";
 import {
   calculateOrderTotals,
+  aggregateProductionStatus,
   calculateRecipeCost,
   calculateStockPositions,
   closeCashSession,
   nextOrderStatus,
+  nextProductionStatus,
   reserveStockForOrder,
 } from "../src/lib/operations";
 import type { Order } from "../src/lib/types";
@@ -18,6 +20,7 @@ test("calculates order totals with delivery, discount and remaining amount", () 
     code: "900",
     channel: "delivery",
     status: "new",
+    paymentStatus: "unpaid",
     openedAt: "2026-05-03T12:00:00-03:00",
     customerId: "cust-maria",
     items: [
@@ -64,6 +67,7 @@ test("generates stock movements for an order using recipe quantities", () => {
     code: "901",
     channel: "table",
     status: "new",
+    paymentStatus: "unpaid",
     openedAt: "2026-05-03T12:00:00-03:00",
     tableId: "table-1",
     items: [{ id: "item-test-3", productId: "prd-pizza-grande", quantity: 1 }],
@@ -80,9 +84,7 @@ test("generates stock movements for an order using recipe quantities", () => {
     demoData.ingredients,
     "2026-05-03T12:00:00-03:00",
   );
-  const cheese = movements.find(
-    (movement) => movement.ingredientId === "ing-mussarela",
-  );
+  const cheese = movements.find((movement) => movement.ingredientId === "ing-mussarela");
 
   assert.ok(cheese);
   assert.equal(cheese.quantity, -0.42);
@@ -90,10 +92,13 @@ test("generates stock movements for an order using recipe quantities", () => {
 });
 
 test("flags low stock and near expiry lots", () => {
+  const cheeseLot = demoData.lots.find((lot) => lot.ingredientId === "ing-mussarela");
+  assert.ok(cheeseLot);
+  const cheeseExpiry = new Date(`${cheeseLot.expiresAt}T12:00:00-03:00`);
   const positions = calculateStockPositions(
     demoData.ingredients,
     demoData.lots,
-    new Date(),
+    new Date(cheeseExpiry.getTime() - 3 * 86_400_000),
   );
   const cheese = positions.find((position) => position.ingredient.id === "ing-mussarela");
 
@@ -104,11 +109,7 @@ test("flags low stock and near expiry lots", () => {
 
 test("closes cash session by payment method", () => {
   const paidOrders = demoData.orders.filter((order) => order.status === "paid");
-  const closing = closeCashSession(
-    demoData.cashSession,
-    paidOrders,
-    demoData.products,
-  );
+  const closing = closeCashSession(demoData.cashSession, paidOrders, demoData.products);
 
   assert.equal(closing.salesTotal, 26.5);
   assert.equal(closing.byMethod.pix, 26.5);
@@ -117,4 +118,11 @@ test("closes cash session by payment method", () => {
 
 test("does not mark a delivered order as paid without a payment", () => {
   assert.equal(nextOrderStatus("delivered"), "delivered");
+});
+
+test("keeps production areas independent until every ticket is ready", () => {
+  assert.equal(nextProductionStatus("new"), "preparing");
+  assert.equal(nextProductionStatus("preparing"), "ready");
+  assert.equal(aggregateProductionStatus([{ status: "ready" }, { status: "new" }]), "preparing");
+  assert.equal(aggregateProductionStatus([{ status: "ready" }, { status: "ready" }]), "ready");
 });

@@ -1,14 +1,7 @@
 import { NextResponse } from "next/server";
-import {
-  createPaymentSchema,
-  IntegrationUnavailableError,
-} from "@/lib/integrations/contracts";
+import { createPaymentSchema, IntegrationUnavailableError } from "@/lib/integrations/contracts";
 import { getPaymentProvider } from "@/lib/integrations/mercado-pago";
-import {
-  parseJsonPayload,
-  PayloadError,
-  payloadErrorResponse,
-} from "@/lib/security/request";
+import { parseJsonPayload, PayloadError, payloadErrorResponse } from "@/lib/security/request";
 import { apiRateLimit, enforceRateLimit } from "@/lib/security/rate-limit";
 import { hasPermission } from "@/lib/access-control";
 import { AccessError, getAuthenticatedProfile } from "@/lib/supabase/access";
@@ -54,14 +47,11 @@ export async function POST(request: Request) {
 
     const order = await getOrderFinancialSnapshot(client, profile.unitId, parsed.data.orderId);
 
-    if (order.status === "cancelled" || order.status === "paid") {
+    if (order.status === "cancelled" || order.paymentStatus === "paid") {
       throw new AccessError("Pedido encerrado nao pode receber cobranca", 409);
     }
     if (order.due <= 0 || Math.abs(order.due - parsed.data.amount) > 0.009) {
-      throw new AccessError(
-        `Cobranca deve quitar o saldo de R$ ${order.due.toFixed(2)}`,
-        400,
-      );
+      throw new AccessError(`Cobranca deve quitar o saldo de R$ ${order.due.toFixed(2)}`, 400);
     }
 
     const result = await getPaymentProvider().createPayment({

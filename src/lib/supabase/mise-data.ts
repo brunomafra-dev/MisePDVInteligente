@@ -11,6 +11,7 @@ import type {
   InventoryMovement,
   Order,
   OrderItem,
+  OrderProductionTicket,
   Payment,
   PlanCode,
   Product,
@@ -197,6 +198,11 @@ function mapOrder(
     code: stringValue(row, "code"),
     channel: stringValue(row, "channel", "counter") as Order["channel"],
     status: stringValue(row, "status", "new") as Order["status"],
+    paymentStatus: stringValue(
+      row,
+      "payment_status",
+      stringValue(row, "status") === "paid" ? "paid" : "unpaid",
+    ) as Order["paymentStatus"],
     openedAt: stringValue(row, "opened_at"),
     tableId: optionalString(row, "table_id"),
     customerId: optionalString(row, "customer_id"),
@@ -280,6 +286,7 @@ function mapMiseData({
   deliveryDetailRows,
   deliveryAvailabilityRows,
   paymentRows,
+  productionTicketRows,
   cashRows,
   movementRows,
   templateRows,
@@ -298,6 +305,7 @@ function mapMiseData({
   deliveryDetailRows: DbRow[];
   deliveryAvailabilityRows: DbRow[];
   paymentRows: DbRow[];
+  productionTicketRows: DbRow[];
   cashRows: DbRow[];
   movementRows: DbRow[];
   templateRows: DbRow[];
@@ -311,10 +319,7 @@ function mapMiseData({
 
     if (statusDifference !== 0) return statusDifference;
 
-    return (
-      Date.parse(stringValue(right, "opened_at")) -
-      Date.parse(stringValue(left, "opened_at"))
-    );
+    return Date.parse(stringValue(right, "opened_at")) - Date.parse(stringValue(left, "opened_at"));
   })[0];
 
   return {
@@ -384,6 +389,20 @@ function mapMiseData({
       quantity: numberValue(row, "quantity"),
     })),
     orders: orderRows.map((row) => mapOrder(row, itemsByOrder, paymentsByOrder)),
+    productionTickets: productionTicketRows.map<OrderProductionTicket>((row) => ({
+      id: stringValue(row, "id"),
+      unitId: stringValue(row, "unit_id"),
+      orderId: stringValue(row, "order_id"),
+      preparationArea: stringValue(
+        row,
+        "preparation_area",
+        "kitchen",
+      ) as OrderProductionTicket["preparationArea"],
+      status: stringValue(row, "status", "new") as OrderProductionTicket["status"],
+      startedAt: optionalString(row, "started_at"),
+      readyAt: optionalString(row, "ready_at"),
+      updatedAt: stringValue(row, "updated_at"),
+    })),
     deliveryDetails: deliveryDetailRows.map(mapDeliveryDetail),
     deliveryAvailability: deliveryAvailabilityRows.map(mapDeliveryAvailability),
     cashSession: selectedCashRow
@@ -474,12 +493,20 @@ export async function getMiseDataForUnit(unitId: string): Promise<MiseDataResult
   const ingredientIds = ingredientRows.map((row) => stringValue(row, "id"));
   const productIds = productRows.map((row) => stringValue(row, "id"));
   const orderIds = orderRows.map((row) => stringValue(row, "id"));
-  const [lotRows, recipeRows, orderItemRows, deliveryDetailRows, paymentRows] = await Promise.all([
+  const [
+    lotRows,
+    recipeRows,
+    orderItemRows,
+    deliveryDetailRows,
+    paymentRows,
+    productionTicketRows,
+  ] = await Promise.all([
     selectRowsIn(client, "inventory_lots", "ingredient_id", ingredientIds),
     selectRowsIn(client, "recipe_items", "product_id", productIds),
     selectRowsIn(client, "order_items", "order_id", orderIds),
     selectOptionalRowsIn(client, "delivery_order_details", "order_id", orderIds),
     selectRowsIn(client, "payments", "order_id", orderIds),
+    selectOptionalRowsIn(client, "order_production_tickets", "order_id", orderIds),
   ]);
 
   return {
@@ -498,6 +525,7 @@ export async function getMiseDataForUnit(unitId: string): Promise<MiseDataResult
       deliveryDetailRows,
       deliveryAvailabilityRows,
       paymentRows,
+      productionTicketRows,
       cashRows,
       movementRows,
       templateRows,
@@ -546,6 +574,7 @@ export async function getMiseData(): Promise<MiseDataResult> {
       movementRows,
       templateRows,
       deliveryAvailabilityRows,
+      productionTicketRows,
     ] = await Promise.all([
       selectRows(client, "restaurant_units"),
       selectRows(client, "user_profiles"),
@@ -562,6 +591,7 @@ export async function getMiseData(): Promise<MiseDataResult> {
       selectRows(client, "inventory_movements"),
       selectRows(client, "whatsapp_templates"),
       selectOptionalRows(client, "delivery_catalog_availability"),
+      selectOptionalRows(client, "order_production_tickets"),
     ]);
     const unit = unitRows[0];
 
@@ -648,6 +678,20 @@ export async function getMiseData(): Promise<MiseDataResult> {
         quantity: numberValue(row, "quantity"),
       })),
       orders: orderRows.map((row) => mapOrder(row, itemsByOrder, paymentsByOrder)),
+      productionTickets: productionTicketRows.map<OrderProductionTicket>((row) => ({
+        id: stringValue(row, "id"),
+        unitId: stringValue(row, "unit_id"),
+        orderId: stringValue(row, "order_id"),
+        preparationArea: stringValue(
+          row,
+          "preparation_area",
+          "kitchen",
+        ) as OrderProductionTicket["preparationArea"],
+        status: stringValue(row, "status", "new") as OrderProductionTicket["status"],
+        startedAt: optionalString(row, "started_at"),
+        readyAt: optionalString(row, "ready_at"),
+        updatedAt: stringValue(row, "updated_at"),
+      })),
       deliveryDetails: deliveryDetailRows.map(mapDeliveryDetail),
       deliveryAvailability: deliveryAvailabilityRows.map(mapDeliveryAvailability),
       cashSession: cashRows[0]

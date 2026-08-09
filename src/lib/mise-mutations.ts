@@ -173,6 +173,12 @@ export const miseMutationSchema = z.discriminatedUnion("type", [
     status: orderStatusSchema,
   }),
   z.object({
+    type: z.literal("advance_production_ticket"),
+    orderId: uuidSchema,
+    preparationArea: z.enum(["kitchen", "bar", "pastry"]),
+    status: z.enum(["preparing", "ready"]),
+  }),
+  z.object({
     type: z.literal("pay_order"),
     orderId: uuidSchema,
     payment: paymentSchema,

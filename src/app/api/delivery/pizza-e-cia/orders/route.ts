@@ -14,15 +14,12 @@ import {
 } from "@/features/delivery-proprio/catalog";
 import {
   assertDeliveryItemsAvailable,
-  queryMust as must,
   resolveDeliveryUnit,
 } from "@/features/delivery-proprio/server";
 import { parseJsonPayload, PayloadError, payloadErrorResponse } from "@/lib/security/request";
 import { enforceRateLimit } from "@/lib/security/rate-limit";
 import { moneyField, optionalTextField, quantityField, textField } from "@/lib/security/sanitize";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
-
-const technicalProductName = "Item delivery proprio";
 
 const pizzaLineSchema = z.object({
   sizeId: z.enum(["brotinho", "grande"]),
@@ -96,8 +93,6 @@ const deliveryOrderSchema = z
 
 type DeliveryOrderInput = z.infer<typeof deliveryOrderSchema>;
 
-type SupabaseClient = ReturnType<typeof getSupabaseAdmin>;
-
 type PricedLine = {
   productName: string;
   unitPrice: number;
@@ -170,141 +165,6 @@ function buildPricedLine(input: DeliveryOrderInput["items"][number]): PricedLine
   };
 }
 
-async function getTechnicalProductId(client: SupabaseClient, unitId: string) {
-  const existing = await must(
-    "products",
-    client
-      .from("products")
-      .select("id")
-      .eq("unit_id", unitId)
-      .eq("name", technicalProductName)
-      .limit(1)
-      .maybeSingle(),
-  );
-
-  if (existing && "id" in existing) {
-    await must(
-      "products technical update",
-      client
-        .from("products")
-        .update({ active: false, category: "Sistema", preparation_area: "kitchen" })
-        .eq("id", String(existing.id)),
-    );
-
-    return String(existing.id);
-  }
-
-  const inserted = await must(
-    "products insert",
-    client
-      .from("products")
-      .insert({
-        id: randomUUID(),
-        unit_id: unitId,
-        name: technicalProductName,
-        category: "Sistema",
-        price: 0,
-        active: false,
-        preparation_area: "kitchen",
-      })
-      .select("id")
-      .single(),
-  );
-
-  return String((inserted as { id: string }).id);
-}
-
-async function upsertCustomer(client: SupabaseClient, unitId: string, input: DeliveryOrderInput) {
-  const phone = phoneForDatabase(input.customer.phone);
-  const neighborhood =
-    input.fulfillment === "delivery"
-      ? getDeliveryZone(input.neighborhoodId ?? "")?.label
-      : "Retirada";
-  const existing = await must(
-    "customers",
-    client
-      .from("customers")
-      .select("id")
-      .eq("unit_id", unitId)
-      .eq("phone", phone)
-      .limit(1)
-      .maybeSingle(),
-  );
-
-  if (existing && "id" in existing) {
-    return String(existing.id);
-  }
-
-  const inserted = await must(
-    "customers insert",
-    client
-      .from("customers")
-      .insert({
-        id: randomUUID(),
-        unit_id: unitId,
-        name: input.customer.name,
-        phone,
-        neighborhood,
-      })
-      .select("id")
-      .single(),
-  );
-
-  return String((inserted as { id: string }).id);
-}
-
-async function nextOrderCode(client: SupabaseClient, unitId: string) {
-  const { data: value, error } = await client.rpc("next_order_code", {
-    p_unit_id: unitId,
-  });
-
-  if (error) {
-    if (error.code === "PGRST202") {
-      return `T${randomUUID().replaceAll("-", "").slice(0, 8).toUpperCase()}`;
-    }
-
-    throw new Error(`orders code: ${error.message}`);
-  }
-  const code = String(value ?? "");
-
-  if (!/^\d+$/.test(code)) {
-    throw new Error("Contador de pedidos retornou um codigo invalido");
-  }
-
-  return code;
-}
-
-async function insertDeliveryDetail(
-  client: SupabaseClient,
-  orderId: string,
-  input: DeliveryOrderInput,
-  etaMin: number,
-  etaMax: number,
-) {
-  const zone = getDeliveryZone(input.neighborhoodId ?? "");
-  await must(
-    "delivery_order_details insert",
-    client.from("delivery_order_details").insert({
-      id: randomUUID(),
-      order_id: orderId,
-      fulfillment: input.fulfillment,
-      phone: phoneForDatabase(input.customer.phone),
-      cpf: cpfDigits(input.customer.cpf),
-      neighborhood: input.fulfillment === "delivery" ? zone?.label : "Retirada",
-      street: input.fulfillment === "delivery" ? input.address?.street : null,
-      number: input.fulfillment === "delivery" ? input.address?.number : null,
-      complement: input.fulfillment === "delivery" ? input.address?.complement : null,
-      reference: input.fulfillment === "delivery" ? input.address?.reference : null,
-      payment_method: input.paymentMethod,
-      change_for: input.paymentMethod === "cash" ? (input.changeFor ?? null) : null,
-      whatsapp_opt_in: input.whatsappOptIn,
-      eta_min: etaMin,
-      eta_max: etaMax,
-      source: "delivery_site",
-    }),
-  );
-}
-
 export async function POST(request: Request) {
   const limited = await enforceRateLimit(request, {
     scope: "delivery:bistro-alameda:orders",
@@ -356,80 +216,80 @@ export async function POST(request: Request) {
   const etaMax =
     parsed.data.fulfillment === "delivery" ? (zone?.etaMax ?? deliveryStore.defaultEtaMax) : 30;
   const total = subtotal + deliveryFee;
-  let persistenceClient: SupabaseClient | null = null;
-  let createdOrderId: string | null = null;
-
   try {
     const client = getSupabaseAdmin();
-    persistenceClient = client;
     const unit = await resolveDeliveryUnit(client);
     await assertDeliveryItemsAvailable(
       client,
       unit.id,
       parsed.data.items.map((item) => item.itemId),
     );
-    const [customerId, technicalProductId] = await Promise.all([
-      upsertCustomer(client, unit.id, parsed.data),
-      getTechnicalProductId(client, unit.id),
-    ]);
     const orderId = randomUUID();
-    const openedAt = new Date().toISOString();
     const whatsappStatus = parsed.data.whatsappOptIn ? "queued" : "not_sent";
-    let code = "";
-
-    for (let attempt = 0; attempt < 5; attempt += 1) {
-      const candidateCode = await nextOrderCode(client, unit.id);
-      const { error } = await client.from("orders").insert({
-        id: orderId,
-        unit_id: unit.id,
-        code: candidateCode,
-        channel: "delivery",
-        status: "pending_confirmation",
-        table_id: null,
-        customer_id: customerId,
-        delivery_fee: deliveryFee,
-        discount: 0,
-        fiscal_status: "disabled",
-        whatsapp_status: whatsappStatus,
-        opened_at: openedAt,
-      });
-
-      if (!error) {
-        code = candidateCode;
-        createdOrderId = orderId;
-        break;
-      }
-      if (error.code !== "23505" || attempt === 4) {
-        throw new Error(`orders insert: ${error.message}`);
-      }
-    }
-
-    if (!createdOrderId) {
-      throw new Error("Nao foi possivel reservar um codigo de pedido");
-    }
-
-    await must(
-      "order_items insert",
-      client.from("order_items").insert(
-        pricedLines.map((line) => ({
+    const phone = phoneForDatabase(parsed.data.customer.phone);
+    const { data: transactionData, error: transactionError } = await client.rpc(
+      "create_delivery_order_atomic",
+      {
+        p_unit_id: unit.id,
+        p_order: {
+          id: orderId,
+          delivery_fee: deliveryFee,
+          whatsapp_opt_in: parsed.data.whatsappOptIn,
+        },
+        p_customer: {
           id: randomUUID(),
-          order_id: orderId,
-          product_id: technicalProductId,
+          name: parsed.data.customer.name,
+          phone,
+          neighborhood: parsed.data.fulfillment === "delivery" ? (zone?.label ?? "") : "Retirada",
+        },
+        p_items: pricedLines.map((line) => ({
+          id: randomUUID(),
           quantity: line.quantity,
           custom_name: line.productName,
           unit_price: line.unitPrice,
           notes: [line.note, parsed.data.notes].filter(Boolean).join(" | ") || null,
         })),
-      ),
+        p_detail: {
+          id: randomUUID(),
+          fulfillment: parsed.data.fulfillment,
+          phone,
+          cpf: cpfDigits(parsed.data.customer.cpf),
+          neighborhood: parsed.data.fulfillment === "delivery" ? (zone?.label ?? "") : "Retirada",
+          street: parsed.data.address?.street,
+          number: parsed.data.address?.number,
+          complement: parsed.data.address?.complement,
+          reference: parsed.data.address?.reference,
+          payment_method: parsed.data.paymentMethod,
+          change_for: parsed.data.paymentMethod === "cash" ? (parsed.data.changeFor ?? null) : null,
+          whatsapp_opt_in: parsed.data.whatsappOptIn,
+          eta_min: etaMin,
+          eta_max: etaMax,
+        },
+      },
     );
 
-    await insertDeliveryDetail(client, orderId, parsed.data, etaMin, etaMax);
+    if (transactionError) {
+      if (transactionError.code === "PGRST202" || transactionError.code === "42883") {
+        return responseIssue(
+          "O delivery esta em manutencao enquanto o banco recebe uma atualizacao",
+          503,
+        );
+      }
+
+      throw new Error(`delivery order transaction: ${transactionError.message}`);
+    }
+
+    const result = transactionData as { id: string; code: string } | null;
+
+    if (!result || result.id !== orderId || !/^\d+$/.test(result.code)) {
+      throw new Error("Transacao do delivery retornou um pedido invalido");
+    }
 
     return Response.json({
       ok: true,
       order: {
         id: orderId,
-        code,
+        code: result.code,
         subtotal,
         deliveryFee,
         total,
@@ -441,15 +301,6 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     console.error("Public delivery order failed", error);
-
-    if (persistenceClient && createdOrderId) {
-      const cleanup = await persistenceClient.from("orders").delete().eq("id", createdOrderId);
-
-      if (cleanup.error) {
-        console.error("Public delivery cleanup failed", cleanup.error);
-      }
-    }
-
     return responseIssue("Nao foi possivel registrar o pedido", 500);
   }
 }

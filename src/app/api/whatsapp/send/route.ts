@@ -7,11 +7,7 @@ import {
 } from "@/lib/integrations/contracts";
 import { getWhatsAppProvider } from "@/lib/integrations/whatsapp";
 import { normalizeDeliveryPhone } from "@/features/delivery-proprio/catalog";
-import {
-  parseJsonPayload,
-  PayloadError,
-  payloadErrorResponse,
-} from "@/lib/security/request";
+import { parseJsonPayload, PayloadError, payloadErrorResponse } from "@/lib/security/request";
 import { apiRateLimit, enforceRateLimit } from "@/lib/security/rate-limit";
 import { AccessError, getAuthenticatedProfile } from "@/lib/supabase/access";
 import { getSupabaseAdmin } from "@/lib/supabase/server";
@@ -81,11 +77,7 @@ export async function POST(request: Request) {
         )
       : [];
 
-    if (
-      unit.error ||
-      organization?.error ||
-      !hasEnabledModule(enabledModules, "whatsapp_status")
-    ) {
+    if (unit.error || organization?.error || !hasEnabledModule(enabledModules, "whatsapp_status")) {
       throw new AccessError("Modulo WhatsApp nao contratado para esta organizacao", 403);
     }
 
@@ -102,7 +94,10 @@ export async function POST(request: Request) {
     if (order.data.channel !== "delivery") {
       throw new AccessError("WhatsApp de status e exclusivo para delivery", 400);
     }
-    if (order.data.status !== parsed.data.event) {
+    if (
+      order.data.status !== parsed.data.event &&
+      !(parsed.data.event === "delivered" && order.data.status === "paid")
+    ) {
       throw new AccessError("Status do pedido mudou; atualize a tela antes de enviar", 409);
     }
 
@@ -159,10 +154,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json(
       {
-        error:
-          error instanceof Error
-            ? error.message
-            : "Nao foi possivel enviar WhatsApp",
+        error: error instanceof Error ? error.message : "Nao foi possivel enviar WhatsApp",
       },
       { status },
     );

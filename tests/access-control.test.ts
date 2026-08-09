@@ -71,7 +71,28 @@ test("removes administrative and inventory data from cashier payloads", () => {
 });
 
 test("removes financial and customer details from kitchen payloads", () => {
-  const scoped = scopeDataForRole(demoData, "kitchen");
+  const activeOrder = {
+    ...demoData.orders[0],
+    id: "kitchen-order",
+    status: "preparing" as const,
+    paymentStatus: "paid" as const,
+    customerId: "sensitive-customer",
+  };
+  const source = {
+    ...demoData,
+    orders: [...demoData.orders, activeOrder],
+    productionTickets: [
+      {
+        id: "kitchen-ticket",
+        unitId: activeOrder.unitId,
+        orderId: activeOrder.id,
+        preparationArea: "kitchen" as const,
+        status: "preparing" as const,
+        updatedAt: activeOrder.openedAt,
+      },
+    ],
+  };
+  const scoped = scopeDataForRole(source, "kitchen");
 
   assert.deepEqual(scoped.customers, []);
   assert.equal(
@@ -83,4 +104,8 @@ test("removes financial and customer details from kitchen payloads", () => {
     true,
   );
   assert.equal(scoped.cashSession.openingAmount, 0);
+  assert.deepEqual(
+    scoped.productionTickets.map((ticket) => ticket.id),
+    ["kitchen-ticket"],
+  );
 });

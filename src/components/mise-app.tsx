@@ -22,7 +22,6 @@ import {
   Plus,
   Printer,
   ReceiptText,
-  RefreshCw,
   Send,
   Settings,
   ShieldCheck,
@@ -68,12 +67,14 @@ import {
 } from "@/lib/commercial-plans";
 import {
   calculateKitchenCounts,
+  aggregateProductionStatus,
   calculateOrderTotals,
   calculateRecipeCost,
   calculateStockPositions,
   closeCashSession,
   getItemLabel,
   nextOrderStatus,
+  nextProductionStatus,
   reserveStockForOrder,
 } from "@/lib/operations";
 import type { MiseMutation } from "@/lib/mise-mutations";
@@ -87,11 +88,14 @@ import type {
   InventoryLot,
   InventoryMovement,
   Order,
+  OrderProductionTicket,
   Organization,
   OrderStatus,
   PaymentMethod,
   PlanCode,
   Product,
+  PreparationArea,
+  ProductionStatus,
   RecipeItem,
   Role,
   MiseData,
@@ -234,6 +238,12 @@ const channelLabel: Record<SalesChannel, string> = {
   counter: "Bancada",
   table: "Mesa",
   delivery: "Delivery",
+};
+
+const preparationAreaLabel: Record<PreparationArea, string> = {
+  kitchen: "Cozinha",
+  bar: "Bar",
+  pastry: "Confeitaria",
 };
 
 const paymentLabel: Record<PaymentMethod, string> = {
@@ -450,14 +460,14 @@ function orderStatusVariant(status: OrderStatus) {
   return "neutral";
 }
 
-function kitchenActionLabel(status: OrderStatus) {
-  const labels: Partial<Record<OrderStatus, string>> = {
+function kitchenActionLabel(status: ProductionStatus) {
+  const labels: Record<ProductionStatus, string> = {
     new: "Em preparo",
     preparing: "Pronto",
-    ready: "Entregar",
+    ready: "Concluido",
   };
 
-  return labels[status] ?? "Avancar";
+  return labels[status];
 }
 
 function minutesSince(isoDate: string, baseIso = getCurrentIso()) {
@@ -570,6 +580,9 @@ export function MiseApp({
   const [users, setUsers] = useState(() => cloneData(initialData.users));
   const [ingredients, setIngredients] = useState(() => cloneData(initialData.ingredients));
   const [orders, setOrders] = useState(() => cloneData(initialData.orders));
+  const [productionTickets, setProductionTickets] = useState<OrderProductionTicket[]>(() =>
+    cloneData(initialData.productionTickets),
+  );
   const [deliveryDetails, setDeliveryDetails] = useState<DeliveryOrderDetail[]>(() =>
     cloneData(initialData.deliveryDetails),
   );
@@ -685,6 +698,7 @@ export function MiseApp({
         setUsers(cloneData(next.users));
         setIngredients(cloneData(next.ingredients));
         setOrders(cloneData(next.orders));
+        setProductionTickets(cloneData(next.productionTickets));
         setDeliveryDetails(cloneData(next.deliveryDetails));
         setDeliveryAvailability(cloneData(next.deliveryAvailability));
         setLots(cloneData(next.lots));
@@ -715,6 +729,7 @@ export function MiseApp({
       users,
       ingredients,
       orders,
+      productionTickets,
       deliveryDetails,
       deliveryAvailability,
       lots,
@@ -734,6 +749,7 @@ export function MiseApp({
       lots,
       movements,
       orders,
+      productionTickets,
       organization,
       products,
       recipe,
@@ -767,7 +783,7 @@ export function MiseApp({
   const dailyOrders = orders.filter(
     (order) => new Date(order.openedAt).toLocaleDateString("en-CA") === currentDay,
   );
-  const paidOrders = dailyOrders.filter((order) => order.status === "paid");
+  const paidOrders = dailyOrders.filter((order) => order.paymentStatus === "paid");
   const openOrders = orders.filter((order) => !["paid", "cancelled"].includes(order.status));
   const paidTotal = paidOrders.reduce(
     (sum, order) => sum + calculateOrderTotals(order, data.products).paid,
@@ -844,6 +860,37 @@ export function MiseApp({
     setActivity((current) => [message, ...current].slice(0, 6));
   }
 
+  function ensureLocalProductionTickets(orderId: string, items: Order["items"]) {
+    const areas = new Set<PreparationArea>();
+
+    for (const item of items) {
+      const product = products.find((candidate) => candidate.id === item.productId);
+
+      if (product) areas.add(product.preparationArea);
+    }
+
+    setProductionTickets((current) => {
+      const next = [...current];
+
+      for (const area of areas) {
+        if (next.some((ticket) => ticket.orderId === orderId && ticket.preparationArea === area)) {
+          continue;
+        }
+
+        next.push({
+          id: createId(),
+          unitId: unit.id,
+          orderId,
+          preparationArea: area,
+          status: "new",
+          updatedAt: timestamp(),
+        });
+      }
+
+      return next;
+    });
+  }
+
   async function restoreOperationalSnapshot() {
     if (dataSource?.source !== "supabase" || !accessToken) return false;
 
@@ -866,6 +913,7 @@ export function MiseApp({
     setUsers(cloneData(next.users));
     setIngredients(cloneData(next.ingredients));
     setOrders(cloneData(next.orders));
+    setProductionTickets(cloneData(next.productionTickets));
     setDeliveryDetails(cloneData(next.deliveryDetails));
     setDeliveryAvailability(cloneData(next.deliveryAvailability));
     setLots(cloneData(next.lots));
@@ -1240,6 +1288,7 @@ export function MiseApp({
             : order,
         ),
       );
+      ensureLocalProductionTickets(existingOrder.id, selectedItems);
       setMovements((current) => [...stockMovements, ...current]);
       setLots((current) => deductLotsByMovements(current, stockMovements));
       setComposer(null);
@@ -1269,6 +1318,7 @@ export function MiseApp({
       code,
       channel: composer.channel,
       status: "new",
+      paymentStatus: "unpaid",
       openedAt: timestamp(),
       tableId: composer.channel === "table" ? composer.tableId : undefined,
       customerId: composer.channel === "delivery" ? composer.customerId : undefined,
@@ -1286,6 +1336,7 @@ export function MiseApp({
       : [];
 
     setOrders((current) => [order, ...current]);
+    ensureLocalProductionTickets(order.id, selectedItems);
     if (order.channel === "table" && order.tableId) {
       setTables((current) =>
         current.map((table) => (table.id === order.tableId ? { ...table, status: "open" } : table)),
@@ -1311,9 +1362,19 @@ export function MiseApp({
   ) {
     const order = orders.find((candidate) => candidate.id === orderId);
     if (!order) return;
+    const effectiveStatus =
+      status === "delivered" && order.paymentStatus === "paid" ? "paid" : status;
 
     setOrders((current) =>
-      current.map((order) => (order.id === orderId ? { ...order, status } : order)),
+      current.map((order) =>
+        order.id === orderId
+          ? {
+              ...order,
+              status: effectiveStatus,
+              paymentStatus: effectiveStatus === "paid" ? "paid" : order.paymentStatus,
+            }
+          : order,
+      ),
     );
     log(options.logMessage ?? `Pedido ${order.code} mudou para ${statusLabel[status]}`);
     const persistence = persistMutation({
@@ -1343,6 +1404,55 @@ export function MiseApp({
           : undefined;
 
     updateOrderStatus(orderId, status, { whatsappLabel });
+  }
+
+  function advanceProductionTicket(orderId: string, preparationArea: PreparationArea) {
+    const order = orders.find((candidate) => candidate.id === orderId);
+    const ticket = productionTickets.find(
+      (candidate) => candidate.orderId === orderId && candidate.preparationArea === preparationArea,
+    );
+
+    if (!order || !ticket || ticket.status === "ready") return;
+
+    const status: ProductionStatus = nextProductionStatus(ticket.status);
+    const changedAt = timestamp();
+    const nextTickets = productionTickets.map((candidate) =>
+      candidate.id === ticket.id
+        ? {
+            ...candidate,
+            status,
+            startedAt:
+              status === "preparing" ? (candidate.startedAt ?? changedAt) : candidate.startedAt,
+            readyAt: status === "ready" ? changedAt : undefined,
+            updatedAt: changedAt,
+          }
+        : candidate,
+    );
+    const orderTickets = nextTickets.filter((candidate) => candidate.orderId === orderId);
+    const orderStatus = aggregateProductionStatus(orderTickets);
+
+    setProductionTickets(nextTickets);
+    setOrders((current) =>
+      current.map((candidate) =>
+        candidate.id === orderId ? { ...candidate, status: orderStatus } : candidate,
+      ),
+    );
+    log(
+      `Pedido ${order.code}: ${preparationAreaLabel[preparationArea]} mudou para ${statusLabel[status]}`,
+    );
+
+    const persistence = persistMutation({
+      type: "advance_production_ticket",
+      orderId,
+      preparationArea,
+      status,
+    });
+
+    if (order.channel === "delivery" && order.status === "new" && status === "preparing") {
+      void persistence.then((saved) => {
+        if (saved) return sendWhatsApp(orderId, "preparing");
+      });
+    }
   }
 
   function confirmDeliveryOrder(orderId: string) {
@@ -1389,6 +1499,7 @@ export function MiseApp({
       amount: totals.remaining,
       receivedAt: timestamp(),
     };
+    const closesOperation = order.status === "ready" || order.status === "delivered";
 
     setOrders((current) =>
       current.map((order) => {
@@ -1396,19 +1507,24 @@ export function MiseApp({
 
         return {
           ...order,
-          status: "paid",
+          status: closesOperation ? "paid" : order.status,
+          paymentStatus: "paid",
           payments: [...order.payments, payment],
         };
       }),
     );
 
-    if (order?.tableId) {
+    if (order.tableId && closesOperation) {
       setTables((current) =>
         current.map((table) => (table.id === order.tableId ? { ...table, status: "free" } : table)),
       );
     }
 
-    if (order) log(`Pagamento ${paymentLabel[method]} registrado no pedido ${order.code}`);
+    log(
+      closesOperation
+        ? `Pagamento ${paymentLabel[method]} encerrou o pedido ${order.code}`
+        : `Pagamento ${paymentLabel[method]} registrado; pedido ${order.code} segue em producao`,
+    );
     void persistMutation({
       type: "pay_order",
       orderId,
@@ -1432,13 +1548,13 @@ export function MiseApp({
       return;
     }
 
-    if (cashSession.status !== "open") {
-      log("Abra o caixa antes de finalizar um pedido");
-      return;
-    }
-
     const order = orders.find((candidate) => candidate.id === orderId);
     if (!order) return;
+
+    if (cashSession.status !== "open" && order.paymentStatus !== "paid") {
+      log("Abra o caixa antes de finalizar um pedido ainda nao quitado");
+      return;
+    }
 
     const totals = calculateOrderTotals(order, data.products);
     const payment =
@@ -1450,6 +1566,12 @@ export function MiseApp({
             receivedAt: timestamp(),
           }
         : null;
+    const closesOperation = order.status === "ready" || order.status === "delivered";
+
+    if (!payment && !closesOperation) {
+      log(`Pedido ${order.code} esta quitado, mas ainda nao foi concluido pela producao`);
+      return;
+    }
 
     setOrders((current) =>
       current.map((order) => {
@@ -1457,19 +1579,24 @@ export function MiseApp({
 
         return {
           ...order,
-          status: "paid",
+          status: closesOperation ? "paid" : order.status,
+          paymentStatus: "paid",
           payments: payment ? [...order.payments, payment] : order.payments,
         };
       }),
     );
 
-    if (order?.tableId) {
+    if (order.tableId && closesOperation) {
       setTables((current) =>
         current.map((table) => (table.id === order.tableId ? { ...table, status: "free" } : table)),
       );
     }
 
-    if (order) log(`Mesa/pedido ${order.code} finalizado no caixa`);
+    log(
+      closesOperation
+        ? `Mesa/pedido ${order.code} finalizado no caixa`
+        : `Pedido ${order.code} quitado e mantido na fila de producao`,
+    );
     if (payment) {
       void persistMutation({
         type: "pay_order",
@@ -2045,7 +2172,7 @@ export function MiseApp({
               />
             )}
             {visibleView === "kitchen" && (
-              <KitchenView orders={orders} data={data} onAdvance={advanceOrder} />
+              <KitchenView orders={orders} data={data} onAdvance={advanceProductionTicket} />
             )}
             {visibleView === "catalog" && (
               <CatalogView
@@ -2964,13 +3091,32 @@ const manualPaymentMethods = ["cash", "pix", "credit", "debit", "voucher"] as co
 function OrderSettlementControl({
   buttonLabel,
   disabled = false,
+  settled = false,
+  canComplete = false,
   onSettle,
 }: {
   buttonLabel: string;
   disabled?: boolean;
+  settled?: boolean;
+  canComplete?: boolean;
   onSettle: (method: PaymentMethod) => void;
 }) {
   const [method, setMethod] = useState<PaymentMethod>("cash");
+
+  if (settled) {
+    return (
+      <Button
+        className="w-full"
+        disabled={disabled || !canComplete}
+        size="sm"
+        variant={canComplete ? "default" : "secondary"}
+        onClick={() => onSettle("cash")}
+      >
+        {canComplete ? <CheckCircle2 /> : <Timer />}
+        {canComplete ? "Entregar e encerrar" : "Quitado • aguardando producao"}
+      </Button>
+    );
+  }
 
   return (
     <div className="grid gap-2">
@@ -3091,6 +3237,9 @@ function ServiceView({
                       <Badge variant={orderStatusVariant(order.status)}>
                         {statusLabel[order.status]}
                       </Badge>
+                      {order.paymentStatus === "paid" ? (
+                        <Badge variant="success">Quitado</Badge>
+                      ) : null}
                       <Badge variant="neutral">
                         <Clock3 className="mr-1 size-3" />
                         {formatDuration(minutesSince(order.openedAt))}
@@ -3111,7 +3260,12 @@ function ServiceView({
                   <div className="space-y-3">
                     <Row label="Total" value={formatCurrency(totals.total)} strong />
                     <Row label="Falta" value={formatCurrency(totals.remaining)} />
-                    <Button className="w-full" size="sm" onClick={() => onAddItems(order)}>
+                    <Button
+                      className="w-full"
+                      disabled={order.paymentStatus === "paid"}
+                      size="sm"
+                      onClick={() => onAddItems(order)}
+                    >
                       <Plus />
                       Adicionar itens
                     </Button>
@@ -3126,6 +3280,8 @@ function ServiceView({
                     </Button>
                     <OrderSettlementControl
                       buttonLabel="Finalizar venda"
+                      settled={order.paymentStatus === "paid"}
+                      canComplete={order.status === "ready" || order.status === "delivered"}
                       onSettle={(method) => onFinalize(order.id, method)}
                     />
                   </div>
@@ -3163,6 +3319,9 @@ function ServiceView({
                       <Badge variant={orderStatusVariant(order.status)}>
                         {statusLabel[order.status]}
                       </Badge>
+                      {order.paymentStatus === "paid" ? (
+                        <Badge variant="success">Quitado</Badge>
+                      ) : null}
                       <Badge variant="neutral">
                         <Clock3 className="mr-1 size-3" />
                         {formatDuration(minutesSince(order.openedAt))}
@@ -3183,7 +3342,12 @@ function ServiceView({
                   <div className="space-y-3">
                     <Row label="Total" value={formatCurrency(totals.total)} strong />
                     <Row label="Falta" value={formatCurrency(totals.remaining)} />
-                    <Button className="w-full" size="sm" onClick={() => onAddItems(order)}>
+                    <Button
+                      className="w-full"
+                      disabled={order.paymentStatus === "paid"}
+                      size="sm"
+                      onClick={() => onAddItems(order)}
+                    >
                       <Plus />
                       Lancar itens
                     </Button>
@@ -3198,6 +3362,8 @@ function ServiceView({
                     </Button>
                     <OrderSettlementControl
                       buttonLabel="Finalizar mesa"
+                      settled={order.paymentStatus === "paid"}
+                      canComplete={order.status === "ready" || order.status === "delivered"}
                       onSettle={(method) => onFinalize(order.id, method)}
                     />
                   </div>
@@ -3281,7 +3447,12 @@ function TablesView({
                       value={formatDuration(minutesSince(activeOrder.openedAt))}
                     />
                     <Row label="Total" value={formatCurrency(totals.total)} strong />
-                    <Button className="w-full" size="sm" onClick={() => onAddItems(activeOrder)}>
+                    <Button
+                      className="w-full"
+                      disabled={activeOrder.paymentStatus === "paid"}
+                      size="sm"
+                      onClick={() => onAddItems(activeOrder)}
+                    >
                       <Plus />
                       Atender mesa
                     </Button>
@@ -3296,6 +3467,10 @@ function TablesView({
                     </Button>
                     <OrderSettlementControl
                       buttonLabel="Finalizar"
+                      settled={activeOrder.paymentStatus === "paid"}
+                      canComplete={
+                        activeOrder.status === "ready" || activeOrder.status === "delivered"
+                      }
                       onSettle={(method) => onFinalize(activeOrder.id, method)}
                     />
                   </div>
@@ -3469,6 +3644,9 @@ function DeliveryView({
                     <Badge variant={orderStatusVariant(order.status)}>
                       {statusLabel[order.status]}
                     </Badge>
+                    {order.paymentStatus === "paid" ? (
+                      <Badge variant="success">Pagamento confirmado</Badge>
+                    ) : null}
                     <Badge variant="neutral">
                       <Truck className="mr-1 size-3" />
                       {customer?.neighborhood ?? "Entrega"}
@@ -3532,15 +3710,11 @@ function DeliveryView({
                       className="w-full"
                       size="sm"
                       variant="secondary"
-                      disabled={
-                        order.status === "delivered" ||
-                        order.status === "paid" ||
-                        order.status === "cancelled"
-                      }
+                      disabled={order.status !== "ready"}
                       onClick={() => onAdvance(order.id)}
                     >
-                      <RefreshCw />
-                      Avancar
+                      {order.status === "ready" ? <Truck /> : <ChefHat />}
+                      {order.status === "ready" ? "Marcar como entregue" : "Producao pelo KDS"}
                     </Button>
                   )}
                   <Button
@@ -3674,10 +3848,23 @@ function KitchenView({
 }: {
   orders: Order[];
   data: MiseData;
-  onAdvance: (orderId: string) => void;
+  onAdvance: (orderId: string, preparationArea: PreparationArea) => void;
 }) {
-  const columns: OrderStatus[] = ["new", "preparing", "ready"];
-  const visibleOrders = orders.filter((order) => columns.includes(order.status));
+  const [selectedArea, setSelectedArea] = useState<PreparationArea | "all">("all");
+  const columns: ProductionStatus[] = ["new", "preparing", "ready"];
+  const productionOrders = orders.filter((order) =>
+    (["new", "preparing", "ready"] as OrderStatus[]).includes(order.status),
+  );
+  const productionOrderIds = new Set(productionOrders.map((order) => order.id));
+  const activeTickets = data.productionTickets.filter((ticket) =>
+    productionOrderIds.has(ticket.orderId),
+  );
+  const visibleTickets = activeTickets.filter(
+    (ticket) => selectedArea === "all" || ticket.preparationArea === selectedArea,
+  );
+  const visibleOrders = visibleTickets
+    .map((ticket) => productionOrders.find((order) => order.id === ticket.orderId))
+    .filter((order): order is Order => Boolean(order));
   const averageMinutes =
     visibleOrders.length > 0
       ? Math.round(
@@ -3685,14 +3872,42 @@ function KitchenView({
             visibleOrders.length,
         )
       : 0;
+  const areaOptions: Array<{ id: PreparationArea | "all"; label: string }> = [
+    { id: "all", label: "Todas" },
+    { id: "kitchen", label: preparationAreaLabel.kitchen },
+    { id: "bar", label: preparationAreaLabel.bar },
+    { id: "pastry", label: preparationAreaLabel.pastry },
+  ];
 
   return (
     <div className="space-y-4 pt-5">
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card p-2">
+        {areaOptions.map((area) => {
+          const count =
+            area.id === "all"
+              ? activeTickets.length
+              : activeTickets.filter((ticket) => ticket.preparationArea === area.id).length;
+
+          return (
+            <Button
+              key={area.id}
+              aria-pressed={selectedArea === area.id}
+              size="sm"
+              variant={selectedArea === area.id ? "default" : "ghost"}
+              onClick={() => setSelectedArea(area.id)}
+            >
+              {area.label}
+              <Badge variant="neutral">{count}</Badge>
+            </Button>
+          );
+        })}
+      </div>
+
       <div className="grid gap-4 md:grid-cols-3">
         <MetricCard
           label="Idade media da fila"
           value={formatDuration(averageMinutes)}
-          helper="Tempo decorrido dos pedidos que ainda estao na producao."
+          helper={`Tempo dos tickets em ${selectedArea === "all" ? "todas as pracas" : preparationAreaLabel[selectedArea].toLowerCase()}.`}
           icon={Timer}
           tone={averageMinutes > 30 ? "warning" : "neutral"}
         />
@@ -3708,9 +3923,9 @@ function KitchenView({
           tone="warning"
         />
         <MetricCard
-          label="Pedidos ativos"
-          value={String(visibleOrders.length)}
-          helper="Fila operacional da cozinha neste momento."
+          label="Tickets ativos"
+          value={String(visibleTickets.length)}
+          helper="Cada pedido pode ter um ticket independente por praca."
           icon={ChefHat}
         />
       </div>
@@ -3721,19 +3936,48 @@ function KitchenView({
             <CardHeader>
               <CardTitle>{statusLabel[status]}</CardTitle>
               <CardDescription>
-                Fila de producao por status, incluindo delivery confirmado.
+                {selectedArea === "all"
+                  ? "Fila consolidada de todas as pracas."
+                  : `Fila exclusiva de ${preparationAreaLabel[selectedArea].toLowerCase()}.`}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
-              {orders
-                .filter((order) => order.status === status)
-                .map((order) => {
+              {visibleTickets
+                .filter((ticket) => ticket.status === status)
+                .map((ticket) => {
+                  const order = productionOrders.find(
+                    (candidate) => candidate.id === ticket.orderId,
+                  );
+
+                  if (!order) return null;
+
                   const elapsedMinutes = minutesSince(order.openedAt);
+                  const areaItems = order.items.filter((item) => {
+                    const product = data.products.find(
+                      (candidate) => candidate.id === item.productId,
+                    );
+
+                    return product?.preparationArea === ticket.preparationArea;
+                  });
+                  const siblingTickets = activeTickets.filter(
+                    (candidate) => candidate.orderId === order.id,
+                  );
+                  const readyAreas = siblingTickets.filter(
+                    (candidate) => candidate.status === "ready",
+                  ).length;
 
                   return (
-                    <div key={order.id} className="rounded-lg border border-border bg-muted/20 p-4">
+                    <div
+                      key={ticket.id}
+                      className="rounded-lg border border-border bg-muted/20 p-4"
+                    >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <Badge variant="info">#{order.code}</Badge>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge variant="info">#{order.code}</Badge>
+                          <Badge variant="neutral">
+                            {preparationAreaLabel[ticket.preparationArea]}
+                          </Badge>
+                        </div>
                         <div className="flex items-center gap-2">
                           <Badge variant={elapsedMinutes > 30 ? "warning" : "neutral"}>
                             <Clock3 className="mr-1 size-3" />
@@ -3743,20 +3987,36 @@ function KitchenView({
                         </div>
                       </div>
                       <div className="mt-3 space-y-2 text-sm">
-                        {order.items.map((item) => (
+                        {areaItems.map((item) => (
                           <p key={item.id}>{getItemLabel(item, data.products)}</p>
                         ))}
                       </div>
-                      <Button className="mt-4 w-full" size="sm" onClick={() => onAdvance(order.id)}>
-                        <ArrowUpRight />
-                        {kitchenActionLabel(order.status)}
-                      </Button>
+                      {siblingTickets.length > 1 ? (
+                        <p className="mt-3 text-xs text-muted-foreground">
+                          {readyAreas}/{siblingTickets.length} pracas concluidas neste pedido
+                        </p>
+                      ) : null}
+                      {ticket.status === "ready" ? (
+                        <div className="mt-4 flex items-center justify-center gap-2 rounded-md bg-emerald-500/10 px-3 py-2 text-sm font-medium text-emerald-700 dark:text-emerald-300">
+                          <CheckCircle2 className="size-4" />
+                          Praca concluida
+                        </div>
+                      ) : (
+                        <Button
+                          className="mt-4 w-full"
+                          size="sm"
+                          onClick={() => onAdvance(order.id, ticket.preparationArea)}
+                        >
+                          <ArrowUpRight />
+                          {kitchenActionLabel(ticket.status)}
+                        </Button>
+                      )}
                     </div>
                   );
                 })}
-              {!orders.some((order) => order.status === status) && (
+              {!visibleTickets.some((ticket) => ticket.status === status) && (
                 <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">
-                  Sem pedidos nesta coluna.
+                  Sem tickets nesta coluna.
                 </p>
               )}
             </CardContent>

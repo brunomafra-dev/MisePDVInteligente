@@ -71,12 +71,8 @@ const viewPermission: Partial<Record<OperationalView, Permission>> = {
 const mutationPermissions: Record<string, readonly Permission[]> = {
   create_order: ["manage_counter_orders", "manage_table_orders", "manage_delivery_orders"],
   append_order_items: ["manage_counter_orders", "manage_table_orders", "manage_delivery_orders"],
-  update_order_status: [
-    "manage_counter_orders",
-    "manage_table_orders",
-    "manage_delivery_orders",
-    "manage_kitchen",
-  ],
+  update_order_status: ["manage_counter_orders", "manage_table_orders", "manage_delivery_orders"],
+  advance_production_ticket: ["manage_kitchen"],
   pay_order: ["manage_cash"],
   update_whatsapp_status: ["manage_delivery_orders"],
   update_delivery_item_availability: ["manage_delivery_orders"],
@@ -166,6 +162,7 @@ export function scopeDataForRole(data: MiseData, role: Role): MiseData {
       ...data,
       ...hidden,
       orders,
+      productionTickets: [],
       customers: data.customers.filter((customer) => customerIds.has(customer.id)),
       ingredients: [],
       lots: [],
@@ -178,19 +175,24 @@ export function scopeDataForRole(data: MiseData, role: Role): MiseData {
 
   if (role === "kitchen") {
     const kitchenStatuses = new Set(["new", "preparing", "ready"]);
+    const kitchenOrders = data.orders
+      .filter((order) => kitchenStatuses.has(order.status))
+      .map((order) => ({
+        ...order,
+        customerId: undefined,
+        deliveryFee: 0,
+        discount: 0,
+        payments: [],
+      }));
+    const kitchenOrderIds = new Set(kitchenOrders.map((order) => order.id));
 
     return {
       ...data,
       ...hidden,
-      orders: data.orders
-        .filter((order) => kitchenStatuses.has(order.status))
-        .map((order) => ({
-          ...order,
-          customerId: undefined,
-          deliveryFee: 0,
-          discount: 0,
-          payments: [],
-        })),
+      orders: kitchenOrders,
+      productionTickets: data.productionTickets.filter((ticket) =>
+        kitchenOrderIds.has(ticket.orderId),
+      ),
       customers: [],
       ingredients: [],
       lots: [],
@@ -207,6 +209,7 @@ export function scopeDataForRole(data: MiseData, role: Role): MiseData {
     ...hidden,
     customers: [],
     orders: [],
+    productionTickets: [],
     deliveryDetails: [],
     deliveryAvailability: [],
     cashSession: hiddenCashSession,

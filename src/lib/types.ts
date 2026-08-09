@@ -5,31 +5,20 @@ export type PlanCode = "essential" | "operation";
 export type SalesChannel = "counter" | "table" | "delivery";
 
 export type OrderStatus =
-  | "pending_confirmation"
-  | "new"
-  | "preparing"
-  | "ready"
-  | "delivered"
-  | "paid"
-  | "cancelled";
+  "pending_confirmation" | "new" | "preparing" | "ready" | "delivered" | "paid" | "cancelled";
 
-export type PaymentMethod =
-  | "cash"
-  | "pix"
-  | "credit"
-  | "debit"
-  | "voucher"
-  | "online";
+export type PreparationArea = "kitchen" | "bar" | "pastry";
+
+export type ProductionStatus = "new" | "preparing" | "ready";
+
+export type PaymentMethod = "cash" | "pix" | "credit" | "debit" | "voucher" | "online";
+
+export type PaymentStatus = "unpaid" | "partial" | "paid" | "refunded";
 
 export type FiscalStatus = "disabled" | "pending" | "authorized" | "rejected";
 
 export type InventoryMovementType =
-  | "receipt"
-  | "sale"
-  | "production"
-  | "count_adjustment"
-  | "waste"
-  | "manual_exit";
+  "receipt" | "sale" | "production" | "count_adjustment" | "waste" | "manual_exit";
 
 export type UnitMeasure = "g" | "kg" | "ml" | "l" | "un";
 
@@ -108,7 +97,18 @@ export interface Product {
   category: string;
   price: number;
   active: boolean;
-  preparationArea: "kitchen" | "bar" | "pastry";
+  preparationArea: PreparationArea;
+}
+
+export interface OrderProductionTicket {
+  id: string;
+  unitId: string;
+  orderId: string;
+  preparationArea: PreparationArea;
+  status: ProductionStatus;
+  startedAt?: string;
+  readyAt?: string;
+  updatedAt: string;
 }
 
 export interface RecipeItem {
@@ -147,6 +147,7 @@ export interface Order {
   code: string;
   channel: SalesChannel;
   status: OrderStatus;
+  paymentStatus: PaymentStatus;
   openedAt: string;
   tableId?: string;
   customerId?: string;
@@ -219,6 +220,7 @@ export interface MiseData {
   products: Product[];
   recipe: RecipeItem[];
   orders: Order[];
+  productionTickets: OrderProductionTicket[];
   deliveryDetails: DeliveryOrderDetail[];
   deliveryAvailability: DeliveryCatalogAvailability[];
   cashSession: CashSession;

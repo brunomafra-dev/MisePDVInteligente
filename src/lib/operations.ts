@@ -6,6 +6,7 @@ import type {
   InventoryMovement,
   Order,
   OrderItem,
+  OrderProductionTicket,
   OrderStatus,
   Product,
   RecipeItem,
@@ -52,10 +53,7 @@ function getItemUnitPrice(item: OrderItem, products: Product[]) {
   return item.unitPrice ?? product?.price ?? 0;
 }
 
-export function calculateOrderTotals(
-  order: Order,
-  products: Product[],
-): OrderTotals {
+export function calculateOrderTotals(order: Order, products: Product[]): OrderTotals {
   const subtotal = order.items.reduce(
     (sum, item) => sum + getItemUnitPrice(item, products) * item.quantity,
     0,
@@ -81,9 +79,7 @@ export function calculateRecipeCost(
   const cost = recipe
     .filter((item) => item.productId === product.id)
     .reduce((sum, item) => {
-      const ingredient = ingredients.find(
-        (candidate) => candidate.id === item.ingredientId,
-      );
+      const ingredient = ingredients.find((candidate) => candidate.id === item.ingredientId);
 
       return sum + (ingredient?.averageCost ?? 0) * item.quantity;
     }, 0);
@@ -111,10 +107,8 @@ export function calculateStockPositions(
       ingredientLots.length > 0
         ? Math.min(...ingredientLots.map((lot) => daysUntil(lot.expiresAt, baseDate)))
         : null;
-    const stockRatio =
-      ingredient.minimumStock > 0 ? quantity / ingredient.minimumStock : 99;
-    const status =
-      stockRatio <= 0.5 ? "critical" : stockRatio < 1 ? "low" : "ok";
+    const stockRatio = ingredient.minimumStock > 0 ? quantity / ingredient.minimumStock : 99;
+    const status = stockRatio <= 0.5 ? "critical" : stockRatio < 1 ? "low" : "ok";
 
     return {
       ingredient,
@@ -154,6 +148,26 @@ export function nextOrderStatus(status: OrderStatus): OrderStatus {
   return flow[status];
 }
 
+export function nextProductionStatus(status: OrderProductionTicket["status"]) {
+  if (status === "new") return "preparing" as const;
+  if (status === "preparing") return "ready" as const;
+
+  return "ready" as const;
+}
+
+export function aggregateProductionStatus(
+  tickets: Array<Pick<OrderProductionTicket, "status">>,
+): Extract<OrderStatus, "new" | "preparing" | "ready"> {
+  if (tickets.length > 0 && tickets.every((ticket) => ticket.status === "ready")) {
+    return "ready";
+  }
+  if (tickets.some((ticket) => ticket.status !== "new")) {
+    return "preparing";
+  }
+
+  return "new";
+}
+
 export function reserveStockForOrder(
   order: Order,
   recipe: RecipeItem[],
@@ -166,9 +180,7 @@ export function reserveStockForOrder(
     const recipeItems = recipe.filter((recipeItem) => recipeItem.productId === item.productId);
 
     for (const recipeItem of recipeItems) {
-      const ingredient = ingredients.find(
-        (candidate) => candidate.id === recipeItem.ingredientId,
-      );
+      const ingredient = ingredients.find((candidate) => candidate.id === recipeItem.ingredientId);
 
       if (!ingredient) continue;
 
